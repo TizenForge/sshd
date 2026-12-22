@@ -12,7 +12,7 @@ Open a shell on your Samsung TV or copy files over SFTP. The TV shows which comp
 
 **Every SSH session has root access.** The service opens port 22 on your network. Only enable it on a network you trust. Samsung Home stays in place.
 
-Use a Linux PC with the [development CLI](https://github.com/TizenForge/tizenforge#getting-started). Test root first. If the root check fails, stop before installation.
+Use a Linux PC with the [TizenForge CLI](https://github.com/TizenForge/tizenforge#getting-started). Test root first. If the root check fails, stop before installation.
 
 ```sh
 tizenforge check --root
