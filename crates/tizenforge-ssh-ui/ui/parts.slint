@@ -1,0 +1,135 @@
+export struct Computer {
+    name: string,
+    // The word Connected, or the day of the last connection.
+    note: string,
+    connected: bool,
+    // The last row, which adds a computer.
+    add: bool,
+}
+
+export global Look {
+    out property <duration> focus: 160ms;
+    out property <duration> scroll: 220ms;
+    out property <duration> slide: 240ms;
+    out property <color> accent: #ff753a;
+    out property <length> margin: 96px;
+    out property <string> font: "Lexend Deca";
+    out property <string> code: "JetBrains Mono";
+    out property <color> back: #0d0f13;
+    out property <color> ink: #0b0d11;
+    out property <color> ink-soft: #4a4f59;
+    out property <color> soft: #c3c8d1;
+    out property <color> dim: #a3a9b5;
+    out property <color> panel: #1b1f27;
+}
+
+// A line of text with its baseline at `baseline`.
+export component Line inherits Text {
+    in property <length> baseline;
+    y: self.baseline - self.font-size * 0.8;
+    height: self.font-size * 1.4;
+    vertical-alignment: top;
+    font-family: Look.font;
+    color: white;
+}
+
+export component Switch {
+    in property <bool> checked;
+    in property <bool> focused;
+    width: 58px;
+    height: 32px;
+    Rectangle {
+        border-radius: 16px;
+        background: root.focused ? (root.checked ? Look.ink : #0b0d1138) : (root.checked ? Look.accent : #ffffff30);
+        Rectangle {
+            x: root.checked ? 30px : 4px;
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: !root.focused && root.checked ? Look.ink : white;
+            animate x { duration: Look.focus; easing: ease-out; }
+        }
+    }
+}
+
+// A view that fades in and out.
+export component Layer {
+    in property <bool> shown;
+    out property <float> o: root.shown ? 1 : 0;
+    animate o { duration: Look.slide; easing: ease-out; }
+    width: 100%;
+    height: 100%;
+    opacity: root.o;
+    visible: root.o > 0.01;
+    @children
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    width: label.preferred-width + 112px;
+    height: 80px;
+    border-radius: 40px;
+    background: white;
+    label := Text {
+        text: root.text;
+        font-family: Look.font;
+        font-size: 28px;
+        font-weight: 600;
+        color: Look.ink;
+    }
+}
+
+export component ComputerRow inherits Rectangle {
+    in property <Computer> data;
+    in property <bool> focused;
+    height: 84px;
+    border-radius: 22px;
+    background: root.focused ? white : transparent;
+    HorizontalLayout {
+        padding-left: 32px;
+        padding-right: 32px;
+        spacing: 18px;
+        if root.data.add: Rectangle {
+            width: 26px;
+            Rectangle {
+                width: 24px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: root.focused ? Look.ink : white;
+            }
+            Rectangle {
+                width: 3px;
+                height: 24px;
+                border-radius: 1.5px;
+                background: root.focused ? Look.ink : white;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            text: root.data.name;
+            overflow: elide;
+            font-family: Look.font;
+            font-size: 30px;
+            font-weight: 600;
+            color: root.focused ? Look.ink : white;
+        }
+        if root.data.connected: Rectangle {
+            width: 14px;
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                background: Look.accent;
+            }
+        }
+        Text {
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+            text: root.data.note;
+            font-family: Look.font;
+            font-size: 24px;
+            color: root.focused ? Look.ink-soft : root.data.connected ? white : Look.dim;
+        }
+    }
+}

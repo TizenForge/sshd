@@ -1,0 +1,39 @@
+[package]
+name = "tizenforge-sshd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tizenforge-app.workspace = true
+tizenforge-ssh-core.workspace = true
+russh = { version = "0.66.2", default-features = false, features = [
+  "ring",
+  "flate2",
+  "cipher-aes-ctr",
+  "cipher-aes-gcm",
+  "kex-ecdh",
+  "kex-mlkem",
+  "key-ecdsa",
+  "key-rsa",
+  "key-encryption",
+] }
+tokio = { version = "1", features = [
+  "rt-multi-thread",
+  "net",
+  "io-util",
+  "sync",
+  "time",
+  "fs",
+  "process",
+  "macros",
+] }
+russh-sftp = { version = "4.0.0", features = ["raw-string"] }
+bytes = "1"
+log.workspace = true
+libc.workspace = true

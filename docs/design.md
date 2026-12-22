@@ -1,0 +1,69 @@
+# How TizenForge SSH works
+
+This page describes the server, the app on the TV, the root context of the service and the tool packages. The [README](../README.md) describes the installation and the use.
+
+## Server
+
+The SSH server runs in the process of the service app, with the crates `russh` and `russh-sftp`. It generates the host key `ssh_host_ed25519_key` in the data folder at the first start. The login name is the user of the process, `root` on the TV, and the shell comes from `/etc/passwd`. The environment variable `SSHD_PORT` changes the port.
+
+The server supports pseudo-terminals, window size changes and SFTP, but no port forwarding. Relative SFTP paths start at the home folder. The SFTP extensions are `posix-rename`, `hardlink`, `fsync`, `limits`, `expand-path`, `statvfs` and `fstatvfs`. `scp -O` uses `/usr/bin/scp` of the TV.
+
+## The app and the service
+
+The package has a service app and an owner app with the screen. Only the service listens, changes the keys and ends connections. The two apps exchange small files in the data folder. A new file always replaces the old one, and only the owner app and root can read it.
+
+| File | Writer | Content |
+| --- | --- | --- |
+| `authorized_keys` | service, `tizenforge setup`, user | the keys, with the name of the computer as the comment |
+| `ssh.request` | app | one request with a number: `on`, `off`, `disconnect`, `remove`, `pair` or `stop-pairing` |
+| `ssh.status` | service | the number of the last request, the switch, the address, the computers and the code |
+| `ssh.conf` | service | `on` or `off`; without this file, SSH is on |
+| `ssh.last` | service | the time of the last connection of each key, exact to one hour |
+
+The service looks for a new request each 250 ms and writes the status only after a change. It ignores a request from before its start. The app writes its request again after 5 s without an answer, and then shows that the service does not answer.
+
+## The code for a new computer
+
+The server offers only public key login. While the app shows a code, a client with an unknown key can also use `keyboard-interactive` for its two questions, the code and the name. The server remembers the first key that the client offers and adds it to `authorized_keys` after the two answers. The client sends no signature for this key: a computer that offers a key of another computer gives access to that other computer, but only with the code from the TV.
+
+A code is random, works one time and ends after five minutes. The app repeats its request each 2 s while the code is on the screen, and the service deletes the code 7 s after the last request. An attacker in the network has nine attempts for one opening of the screen: three codes with three answers each, for one million possible codes. No password login exists at other times.
+
+`preview/run <out folder> [scene name...]` renders the scenes of `preview/scenes.txt` on the desktop, with a small service in the place of the real one.
+
+## Root and the shell
+
+The manifest requests the `root` context. The .NET host of loader gets root through `libtfroot.so` and starts the app library in a new process. If this fails, the app does not listen on port 22.
+
+The shell of a session starts with a real `execve`, so it and the programs of the TV run natively, with a new process image. A shell in the loader would share the state of the sshd process: for example, `app_launcher` waited for ever on an `eventfd` of GLib that the session had closed.
+
+## The unsigned command
+
+`unsigned` is a bash function in the environment of each session (`BASH_FUNC_unsigned%%`). It starts the .NET host of the sshd process with `TizenForge.Loader.dll` of the package and the app library `libunsigned.so` (`csrc/unsigned.c`). That library calls `tizenforge_set_load_all`, so the loader runs every ELF program of its process tree in-process. Then it starts the command in a child process, waits for it and gives its exit status. See `docs/uep.md` in the `loader` repository for the reason why the kernel accepts the unsigned code.
+
+The child process gets a copy of the environment, because `corerun` puts constant strings into it, and bash 3.2 writes into each environment string. It also gets the variable `TIZENFORGE_UNSIGNED`, so that `unsigned` in the loader runs the command directly.
+
+The loader sends fd 2 to its log file `host.log` in `data/unsigned`, and `corerun` of the TV writes debug messages to a terminal on fd 1. Thus the function gives `corerun` `/dev/null` for both, and gives the stdout and the stderr of the shell as fd 8 and fd 9. `libunsigned.so` puts them back as fd 1 and fd 2 before it starts the command.
+
+With load-all, the exec functions of the loader also search `PATH` and start the interpreter of a script, because the kernel would start both natively. That lets a signed program such as `nohup` or `/usr/bin/env` start an unsigned program in the tree.
+
+`timeout` (`csrc/timeout.c`) is a command of the sshd package, so it runs through `unsigned`. It starts its command with the real `execve` system call, without `TIZENFORGE_UNSIGNED`, so a signed command runs natively. If the kernel refuses an unsigned file, it runs the file in the loader.
+
+## The hint for a refused program
+
+The kernel refuses an unsigned program with exit status 126, and bash writes `/bin/bash: ./x: Operation not permitted` or `bash: ./x: Permission denied`. The bash of the TV refuses an unsigned script with exit status 1 and the message `[uep][bash] the file is NOT signed!! : ./x.sh`. A copied program, a script and a `pip` of a virtual environment thus fail, and the error does not tell why.
+
+sshd reads the stderr of a command, or the output of a terminal, line by line (`crates/tizenforge-sshd/src/hint.rs`). After one of these two messages it writes one line, for example `tizenforge: the TV runs only signed programs. Try: unsigned bash ./x.sh`. The exit status does not change. The message of the TV comes for each refusal, so the hint also comes for a program in a pipeline, in an `&&` list or in a script. A shell trap cannot do this, because bash runs no `ERR` trap for a command before `|`, `&&` or `||`.
+
+- The UEP message gives the path of the script, and the hint is `unsigned bash <path>`.
+- These messages also come for a file without the executable bit. Thus sshd gives the hint only if the path is a regular file with an executable bit. A relative path is relative to `/proc/<pid>/cwd` of the shell of the session. After a `cd` in a subshell, sshd does not find the file and gives no hint.
+- A direct repeat of the same refusal, for example in a loop, gives no second hint. After a different line, the next refusal gives the hint again. sshd reads at most 4096 bytes of a line.
+
+A program that sends its stderr to a file or to `/dev/null` gives no hint, because sshd does not see the message.
+
+## Tool packages
+
+A tool package has the ID `<ID of sshd>.tools.<name>`, and its commands are in `res/app/bin`. At the start of each session, sshd finds these packages next to its own package and adds their `bin` folders and its own to `PATH`, before the folders of the TV. Each command of these folders also gets a bash function that calls `unsigned`, so the command works without the prefix. A new package works in the next session. Install only tool packages that you trust, because the sessions run as root.
+
+To add a tool, add an entry to `tools` in `flake.nix`. The program must be a position-independent executable without static TLS. Each package also has a hidden service app that does nothing (`csrc/tool.c`), because `tizenforge` and the TV installer need an app in a package.
+
+Python comes from [python-build-standalone](https://github.com/astral-sh/python-build-standalone). Its `python3` program uses static TLS, so `csrc/python.c` replaces it and loads `libpython3.14.so.1.0`. The strace build has a patch for the loader, because the loader sends no kernel exec event.

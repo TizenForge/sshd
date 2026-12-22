@@ -1,0 +1,24 @@
+# Renders the screens on the desktop. docs/design.md describes the use.
+[package]
+name = "ssh-preview"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace]
+
+[dependencies]
+tizenforge-ssh-core = { path = "../crates/tizenforge-ssh-core" }
+tizenforge-system = { git = "https://github.com/TizenForge/platform.git" }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-femtovg", "backend-winit-x11"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+log = "0.4"
+libc = "0.2"
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[profile.dev]
+debug = 0
+opt-level = 1

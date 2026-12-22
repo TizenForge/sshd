@@ -1,0 +1,22 @@
+# name | lines of the status with ; between them, NAMES for three computers, MANY for more | keys
+main        | on 1; login; NAMES |
+first       | on 1; login |
+bottom      | on 1; login; NAMES | down down down
+many        | on 1; login; NAMES; MANY | down down down down down down down down down down down
+menu        | on 1; login; NAMES | ok
+menu-away   | on 1; login; NAMES | down ok down
+menu-low    | on 1; login; NAMES; MANY | down down down down down down down down down ok
+switch      | on 1; login; NAMES | up
+turned-off  | on 1; login; NAMES | up ok
+off         | on 0; login; NAMES |
+turned-on   | on 0; login; NAMES | ok
+removed     | on 1; login; NAMES | down ok down ok
+code        | on 1; login; pairing code 482917 | ok
+naming      | on 1; login; pairing naming | ok
+added       | on 1; login; NAMES; pairing added SHA256:c | down down down ok
+tries       | on 1; login; pairing tries | ok
+time        | on 1; login; pairing time | ok
+cancel      | on 1; login; NAMES; pairing code 482917 | down down down ok back
+no-network  | on 1; NAMES |
+problem     | on 1; login; NAMES; error Cannot listen on port 22: Address in use (os error 98) |
+silent      | on 1; login; NAMES; silent | wait

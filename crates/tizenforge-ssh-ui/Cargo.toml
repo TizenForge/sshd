@@ -1,0 +1,22 @@
+[package]
+name = "tizenforge-ssh-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tizenforge-app.workspace = true
+tizenforge-slint.workspace = true
+tizenforge-system.workspace = true
+tizenforge-ssh-core.workspace = true
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-femtovg"] }
+log.workspace = true
+libc.workspace = true
+
+[build-dependencies]
+slint-build = "=1.19.1"

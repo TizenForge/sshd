@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to build again, for example v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Free disk space
+        # The runner has about 14 GB free. The large builds need more.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/local/.ghcup
+          df -h /
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            keep-going = true
+            log-lines = 200
+      - uses: cachix/cachix-action@v18
+        # Without the cache the job builds everything, so a cache error must not stop it.
+        continue-on-error: true
+        with:
+          name: tizenforge
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: ${{ github.event_name == 'pull_request' }}
+          pushFilter: '(-source$|\.apk$|-android-cts-12$|android-sdk|androidsdk|androidenv|build-tools)'
+      - name: Build and sign the package
+        # Without TV_SIGN_DIR, sign uses the public development certificates.
+        run: |
+          version=$(nix eval --raw .#default.version)
+          if [ "v$version" != "$TAG" ]; then
+            echo "The tag $TAG does not agree with the package version $version" >&2
+            exit 1
+          fi
+          id=$(nix eval --raw .#default.packageId)
+          nix build .#default
+          mkdir dist
+          nix run .#sign -- "result/$id.tpk" "dist/$id.tpk"
+          # The tools have the versions of their upstream projects.
+          for tool in python3 strace; do
+            id=$(nix eval --raw ".#$tool.packageId")
+            nix build ".#$tool" -o "result-$tool"
+            nix run .#sign -- "result-$tool/$id.tpk" "dist/$id.tpk"
+          done
+          cd dist && sha256sum -- * > SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "TizenForge ${TAG#v}" \
+              --notes "The package of TizenForge ${TAG#v}, signed with the public development certificates."
+          fi

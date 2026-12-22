@@ -1,0 +1,27 @@
+From: TizenForge contributors
+Subject: [PATCH] trace programs that the loader enters in-process
+
+--- a/src/strace.c
++++ b/src/strace.c
+@@ -1942,10 +1942,10 @@
+ 				kill(pid, SIGCONT);
+ 		}
+ 		tcp = alloctcb(pid);
++		/* The TizenForge loader can replace execve without a kernel exec. */
+ 		after_successful_attach(tcp, TCB_SKIP_DETACH_ON_FIRST_EXEC
+ 					     | (NOMMU_SYSTEM ? 0
+-						: (TCB_HIDE_LOG
+-						   | post_attach_sigstop)));
++						: post_attach_sigstop));
+ 	} else {
+ 		/* With -D, we are *child* here, the tracee is our parent. */
+ 		strace_child = strace_tracer_pid;
+@@ -3169,6 +3169,8 @@
+
+ 	debug_msg("ptrace_setoptions = %#x", ptrace_setoptions);
+ 	test_ptrace_seize();
++	/* The TizenForge loader replaces execve in-process. */
++	post_attach_sigstop = TCB_IGNORE_ONE_SIGSTOP;
+ 	if (inject_set)
+ 		test_ptrace_set_syscall_info();
+ 	test_ptrace_get_syscall_info();
