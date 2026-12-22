@@ -28,7 +28,7 @@ The current setup flow does not copy your SSH keys automatically. Use **Add a co
 Switch SSH off to close port 22 and keep the saved computers. To delete the service and its list of computers, run this command from the PC. Removal needs no root.
 
 ```sh
-tizenforge uninstall io.github.tizenforge.sshd
+tizenforge uninstall ssh
 ```
 
 ## The app on the TV
