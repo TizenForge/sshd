@@ -2,65 +2,46 @@
 
 # TizenForge SSH
 
-> Most of the code and the documentation in this repository were written with AI tools.
+Open a shell on your Samsung TV or copy files over SFTP. The TV shows which computers have access. You can disconnect one computer or turn SSH off with the remote.
 
-An autostart SSH service for Samsung Tizen TVs with root. After the installation, `ssh root@<TV address>` opens a root shell on the TV.
+![The SSH screen shows an example login command and three computers. The laptop is connected. Add a computer appears below the list.](docs/app.jpg)
 
-You get:
-
-- a shell and commands with public key login on port 22
-- an app on the TV that adds and removes computers and switches SSH on and off
-- SFTP for `sftp` and `scp`, with `df` in `sftp` for the free space
-- `python3`, with `pip` and `venv` (optional package)
-- `strace` (optional package)
-- `unsigned`, which runs your own unsigned programs in the loader
-- `timeout`, as in GNU coreutils, which the TV does not have
-
-The shell and the programs of the TV run natively. The TV refuses an unsigned program with "Operation not permitted". `unsigned <command>` runs such a program in a new loader process, and all the programs that it starts also run in the loader. `python3` and `strace` use `unsigned` automatically.
-
-When the TV refuses a program in an SSH session, sshd adds one hint after the message of the TV, for example `tizenforge: the TV runs only signed programs. Try: unsigned bash ./script.sh`. This also works in a pipeline and in an `&&` list. The hint does not change the exit status.
+*The screen shows example data.*
 
 ## Install
 
-`tizenforge setup --with sshd,python3,strace` installs the packages and copies your public keys from `~/.ssh`. Then `tizenforge ssh` opens a shell on the TV. The [setup guide](https://tizenforge.github.io/setup.html) shows the steps.
+**Every SSH session has root access.** The service opens port 22 on your network. Only enable it on a network you trust. Samsung Home stays in place.
 
-To build and install the packages yourself, use these commands. The two other packages are optional:
-
-```sh
-nix build
-tizenforge install --root --autostart result/io.github.tizenforge.sshd.tpk
-nix build .#python3
-tizenforge install result/io.github.tizenforge.sshd.tools.python3.tpk
-nix build .#strace
-tizenforge install result/io.github.tizenforge.sshd.tools.strace.tpk
-```
-
-Do not use another installer. The TV installer `vd_appinstall` ignores the `on-boot` and `auto-restart` flags, so the service does not start at boot or after its process ends. `tizenforge install --root --autostart` sets the flags, creates the data folder and starts the service.
-
-Then [add your computer](#the-app-on-the-tv) with the app on the TV. You can also write your public keys to `authorized_keys` in the data folder, and connect:
+Use a Linux PC with the [development CLI](https://github.com/TizenForge/tizenforge#getting-started). Test root first. If the root check fails, stop before installation.
 
 ```sh
-cp ~/.ssh/id_ed25519.pub authorized_keys
-tizenforge push --root authorized_keys /home/owner/apps_rw/io.github.tizenforge.sshd/data
-tizenforge exec --root 'chown owner:users /home/owner/apps_rw/io.github.tizenforge.sshd/data/authorized_keys && chmod 600 /home/owner/apps_rw/io.github.tizenforge.sshd/data/authorized_keys'
-ssh root@<TV address>
+tizenforge check --root
+tizenforge install ssh
 ```
 
-The service reads `authorized_keys` for each login attempt. Without this file, it accepts no key.
+On a new install, the CLI asks once. **y** permits root and enables autostart. **n** cancels the installation. Without a terminal, the CLI prints the alternatives and stops. A package installed without autostart does not give you a running SSH service.
+
+The current setup flow does not copy your SSH keys automatically. Use **Add a computer** on the TV. If you also want Python and strace, the [full setup](https://github.com/TizenForge/tizenforge/blob/main/docs/setup.md) offers both.
+
+## Remove SSH
+
+Switch SSH off to close port 22 and keep the saved computers. To delete the service and its list of computers, run this command from the PC. Removal needs no root.
+
+```sh
+tizenforge uninstall io.github.tizenforge.sshd
+```
 
 ## The app on the TV
 
-![The app SSH. On the left is the command that you type on your computer. On the right are three example computers and the button to add a computer](docs/app.jpg)
-
 The app `SSH` shows the command for your computer and the list of the computers that can connect. Each computer has its name and the day of its last connection.
 
-To add a computer:
+To pair a computer, follow these steps.
 
 1. Select `Add a computer`. The TV shows a code with six digits.
-2. Run `ssh root@<TV address>` on the computer, and type the code.
+2. Run `tizenforge ssh` on your PC and enter the code.
 3. Type a name for the computer. The TV saves the key of the computer, and the shell opens.
 
-![A code with six large digits on the TV, and the command that asks for this code](docs/code.jpg)
+![The TV shows a six-digit code to enter on the computer.](docs/code.jpg)
 
 The next connection needs no code. The computer must have an SSH key, and `ssh-keygen` makes one. `ssh` can offer more than one key, and the TV saves the first one. It shows the fingerprint of this key before it asks for the name.
 
@@ -119,7 +100,20 @@ In the loader, a script starts through its `#!` line, so `unsigned ./script.py` 
 
 ## Build
 
+Use the CLI installer to start the service at boot. The TV installer alone ignores the startup flags. The two tools are optional.
+
+```sh
+nix build
+tizenforge install --root --autostart result/io.github.tizenforge.sshd.tpk
+nix build .#python3
+tizenforge install result/io.github.tizenforge.sshd.tools.python3.tpk
+nix build .#strace
+tizenforge install result/io.github.tizenforge.sshd.tools.strace.tpk
+```
+
 `nix build` makes the package. To build a change with cargo and start it on the TV, run `tizenforge run --root . --dev`. This uses the `loader` and `platform` folders beside this one. A site with its own package IDs uses `sshd.lib.package { prefix = "org.example"; }` and `sshd.lib.tools { prefix = "org.example"; }` in its flake.
+
+> Most of the code and the documentation in this repository were written with AI tools.
 
 ## License
 
