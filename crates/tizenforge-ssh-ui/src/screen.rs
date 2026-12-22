@@ -244,6 +244,7 @@ impl Screen {
         ui.set_on(self.on());
         ui.set_login(self.link.status.login.as_str().into());
         ui.set_problem(self.link.problem().into());
+        ui.set_answered(self.link.answered());
         ui.set_switch_focused(self.switch);
         let now = day::now();
         let mut rows: Vec<Computer> = self

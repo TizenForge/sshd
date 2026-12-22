@@ -37,6 +37,7 @@ export component AppWindow inherits Window {
     in property <bool> on;
     in property <string> login;
     in property <string> problem;
+    in property <bool> answered: true;
     in property <bool> switch-focused;
     in property <[Computer]> rows;
     in property <int> index;
@@ -81,7 +82,7 @@ export component AppWindow inherits Window {
             Line {
                 x: Theme.margin;
                 baseline: root.login != "" ? 582px : 545px;
-                text: root.login == "" ? "The TV has no network."
+                text: root.login == "" ? (root.answered ? "The TV has no network." : "")
                     : root.rows.length > 1 ? "Type this on your computer." : "First add a computer. Then type this on it.";
                 font-size: root.login != "" ? Theme.body : Theme.lead;
                 color: Theme.soft;
@@ -201,7 +202,7 @@ export component AppWindow inherits Window {
             horizontal-alignment: center;
             text: root.code-step == 1 ? "Now type a name for the computer there."
                 : root.code-step == 2 ? "No computer was added."
-                : root.login == "" ? "The TV has no network." : "";
+                : root.login == "" && root.answered ? "The TV has no network." : "";
             font-size: Theme.body;
             color: Theme.soft;
         }

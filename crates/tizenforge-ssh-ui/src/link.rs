@@ -110,6 +110,11 @@ impl Link {
         changed
     }
 
+    /// If the service wrote a status and still answers. Without it, nobody knows the network of the TV.
+    pub fn answered(&self) -> bool {
+        self.stamp.is_some() && !self.silent
+    }
+
     pub fn problem(&self) -> &str {
         match () {
             _ if !self.error.is_empty() => &self.error,
@@ -146,7 +151,7 @@ mod tests {
 
         std::fs::remove_file(folder.join(request::FILE)).unwrap();
         assert!(link.step(start + SILENCE));
-        assert!(!link.busy() && link.problem().contains("does not answer"));
+        assert!(!link.busy() && !link.answered() && link.problem().contains("does not answer"));
         assert_eq!(request(&folder), second, "the request comes again");
         answer(second.id);
         assert!(link.step(start + SILENCE) && link.problem().is_empty());
