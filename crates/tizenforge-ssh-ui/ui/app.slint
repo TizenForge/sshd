@@ -1,4 +1,5 @@
-import { Look, Line, Switch, Layer, Button, Computer, ComputerRow } from "parts.slint";
+import { Theme, Label, Line, Layer, Scrim, Button, SwitchButton, MenuRow, KeyHint, Spinner } from "@tizenforge";
+import { Computer, ComputerRow } from "parts.slint";
 export { Computer }
 
 // The command for the computer of the user.
@@ -6,20 +7,23 @@ component Command inherits HorizontalLayout {
     in property <string> login;
     in property <length> size;
     in property <bool> prompt;
+    height: root.size * 1.4;
     alignment: start;
     if root.prompt: Text {
+        vertical-alignment: center;
         text: "$ ";
-        font-family: Look.code;
+        font-family: Theme.code-font;
         font-size: root.size;
         font-weight: 600;
-        color: Look.accent;
+        color: Theme.accent;
     }
     Text {
+        vertical-alignment: center;
         text: "ssh " + root.login;
-        font-family: Look.code;
+        font-family: Theme.code-font;
         font-size: root.size;
         font-weight: 600;
-        color: white;
+        color: Theme.text;
     }
 }
 
@@ -27,7 +31,7 @@ export component AppWindow inherits Window {
     width: 1920px;
     height: 1080px;
     title: "SSH";
-    background: Look.back;
+    background: Theme.back;
     forward-focus: keys;
 
     in property <bool> on;
@@ -51,7 +55,7 @@ export component AppWindow inherits Window {
 
     callback key(string, bool);
 
-    property <length> pitch: 92px;
+    property <length> pitch: Theme.row-pitch;
     property <length> list-top: max(168px, 584px - root.rows.length * root.pitch / 2);
     // The top of the selected row on the screen.
     property <length> row-y: root.list-top + (root.index - root.top-row) * root.pitch;
@@ -59,27 +63,28 @@ export component AppWindow inherits Window {
     Layer {
         shown: !root.code-open;
         Line {
-            x: Look.margin;
+            x: Theme.margin;
             baseline: 98px;
             text: "SSH";
-            font-size: 44px;
+            font-size: Theme.title;
             font-weight: 600;
         }
         Layer {
             shown: root.on;
             if root.login != "": Command {
-                x: Look.margin;
+                x: Theme.margin;
                 y: 470px;
                 login: root.login;
                 size: 54px;
                 prompt: true;
             }
             Line {
-                x: Look.margin;
+                x: Theme.margin;
                 baseline: root.login != "" ? 582px : 545px;
-                text: root.login != "" ? "Type this on your computer." : "The TV has no network.";
-                font-size: root.login != "" ? 26px : 34px;
-                color: Look.soft;
+                text: root.login == "" ? "The TV has no network."
+                    : root.rows.length > 1 ? "Type this on your computer." : "First add a computer. Then type this on it.";
+                font-size: root.login != "" ? Theme.body : Theme.lead;
+                color: Theme.soft;
             }
             Rectangle {
                 x: 1040px;
@@ -90,7 +95,7 @@ export component AppWindow inherits Window {
                 list := Rectangle {
                     y: -root.top-row * root.pitch;
                     height: root.rows.length * root.pitch;
-                    animate y { duration: Look.scroll; easing: ease-out; }
+                    animate y { duration: Theme.scroll; easing: ease-out; }
                     for row[i] in root.rows: ComputerRow {
                         y: i * root.pitch;
                         data: row;
@@ -98,28 +103,10 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            Rectangle {
-                property <bool> focused: root.switch-focused;
-                x: root.width - Look.margin - self.width;
+            SwitchButton {
+                x: root.width - Theme.margin - self.width;
                 y: 48px;
-                width: 176px;
-                height: 72px;
-                border-radius: 36px;
-                background: self.focused ? white : #ffffff14;
-                animate background { duration: Look.focus; easing: ease-out; }
-                Text {
-                    x: 32px;
-                    text: "On";
-                    font-family: Look.font;
-                    font-size: 26px;
-                    font-weight: 600;
-                    color: parent.focused ? Look.ink : white;
-                }
-                Switch {
-                    x: 88px;
-                    checked: true;
-                    focused: parent.focused;
-                }
+                focused: root.switch-focused;
             }
         }
         Layer {
@@ -129,7 +116,7 @@ export component AppWindow inherits Window {
                 baseline: 470px;
                 horizontal-alignment: center;
                 text: "SSH is off";
-                font-size: 44px;
+                font-size: Theme.title;
                 font-weight: 600;
             }
             Line {
@@ -137,8 +124,8 @@ export component AppWindow inherits Window {
                 baseline: 524px;
                 horizontal-alignment: center;
                 text: "No computer can connect.";
-                font-size: 26px;
-                color: Look.soft;
+                font-size: Theme.body;
+                color: Theme.soft;
             }
             Button {
                 y: 580px;
@@ -149,35 +136,23 @@ export component AppWindow inherits Window {
 
     Layer {
         shown: root.menu-open;
-        Rectangle {
-            background: #000000a0;
-        }
+        Scrim { }
         Rectangle {
             property <length> below: root.row-y + root.pitch;
             x: 1040px;
             y: self.below + self.height > root.height - 60px ? root.row-y - self.height - 8px : self.below;
             width: 784px;
-            height: root.menu.length * 76px + 16px;
-            border-radius: 22px;
+            height: root.menu.length * Theme.menu-pitch + 16px;
+            border-radius: Theme.panel-radius;
             border-width: 1px;
-            border-color: #ffffff1f;
-            background: Look.panel;
-            for item[i] in root.menu: Rectangle {
-                property <bool> focused: i == root.menu-index;
+            border-color: Theme.line;
+            background: Theme.panel;
+            for item[i] in root.menu: MenuRow {
                 x: 12px;
-                y: 12px + i * 76px;
+                y: 12px + i * Theme.menu-pitch;
                 width: parent.width - 24px;
-                height: 68px;
-                border-radius: 16px;
-                background: self.focused ? white : transparent;
-                Text {
-                    x: 20px;
-                    text: item;
-                    font-family: Look.font;
-                    font-size: 28px;
-                    font-weight: parent.focused ? 600 : 400;
-                    color: parent.focused ? Look.ink : white;
-                }
+                text: item;
+                focused: i == root.menu-index;
             }
         }
     }
@@ -189,7 +164,7 @@ export component AppWindow inherits Window {
             baseline: root.code-step == 0 ? 334px : 470px;
             horizontal-alignment: center;
             text: root.code-title;
-            font-size: root.code-step == 0 ? 34px : 44px;
+            font-size: root.code-step == 0 ? Theme.lead : Theme.title;
             font-weight: 600;
         }
         if root.code-step == 0: Text {
@@ -197,30 +172,27 @@ export component AppWindow inherits Window {
             width: 100%;
             horizontal-alignment: center;
             text: root.code;
-            font-family: Look.code;
+            font-family: Theme.code-font;
             font-size: 200px;
             font-weight: 600;
-            color: Look.accent;
+            color: Theme.accent;
         }
         if root.code-step == 0 && root.login != "": HorizontalLayout {
             y: 690px;
             width: 100%;
+            height: 40px;
             alignment: center;
-            Text {
+            Label {
                 text: "Connect with ";
-                font-family: Look.font;
-                font-size: 28px;
-                color: Look.soft;
+                color: Theme.soft;
             }
             Command {
                 login: root.login;
                 size: 28px;
             }
-            Text {
+            Label {
                 text: ". It asks for the code.";
-                font-family: Look.font;
-                font-size: 28px;
-                color: Look.soft;
+                color: Theme.soft;
             }
         }
         if root.code-step == 1 || root.code-step == 2 || root.login == "": Line {
@@ -230,8 +202,13 @@ export component AppWindow inherits Window {
             text: root.code-step == 1 ? "Now type a name for the computer there."
                 : root.code-step == 2 ? "No computer was added."
                 : root.login == "" ? "The TV has no network." : "";
-            font-size: 26px;
-            color: Look.soft;
+            font-size: Theme.body;
+            color: Theme.soft;
+        }
+        if root.code-step == 3 && root.login != "": Spinner {
+            y: 476px;
+            width: 56px;
+            height: 56px;
         }
         if root.code-step == 2: Button {
             y: 580px;
@@ -239,41 +216,24 @@ export component AppWindow inherits Window {
         }
         HorizontalLayout {
             y: 956px;
-            height: 36px;
+            height: 34px;
             width: 100%;
             alignment: center;
-            spacing: 12px;
-            Rectangle {
-                width: 72px;
-                border-width: 2px;
-                border-color: white;
-                border-radius: 8px;
-                Text {
-                    text: "Back";
-                    font-family: Look.font;
-                    font-size: 18px;
-                    font-weight: 600;
-                    color: white;
-                }
-            }
-            Text {
-                vertical-alignment: center;
+            KeyHint {
+                key: "Back";
                 text: "Cancel";
-                font-family: Look.font;
-                font-size: 24px;
-                color: Look.soft;
             }
         }
     }
 
     Line {
-        x: Look.margin;
-        width: root.code-open || !root.on ? root.width - 2 * Look.margin : 880px;
+        x: Theme.margin;
+        width: root.code-open || !root.on ? root.width - 2 * Theme.margin : 880px;
         horizontal-alignment: root.code-open || !root.on ? center : left;
         baseline: 880px;
         text: root.problem;
-        font-size: 24px;
-        color: #ff8a55;
+        font-size: Theme.note;
+        color: Theme.accent;
         overflow: elide;
     }
 

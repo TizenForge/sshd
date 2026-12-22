@@ -54,9 +54,12 @@ impl Service {
                 ("NAMES", _) => {
                     add("a", "laptop", true, day::now());
                     add("b", "workstation", false, day::now() - day);
-                    add("c", "build-server with a rather long name", false, 0);
+                    add("c", "build-server", false, 0);
                 }
-                ("MANY", _) => (0..9).for_each(|i| add(&format!("m{i}"), &format!("computer {i}"), i == 6, day::now() - i * 40 * day)),
+                ("MANY", _) => {
+                    add("long", "a computer with a name that is too long for one line of the list", false, 0);
+                    (0..9).for_each(|i| add(&format!("m{i}"), &format!("computer {i}"), i == 6, day::now() - i * 40 * day));
+                }
                 ("on", value) => service.status.on = value == "1",
                 ("login", _) => service.status.login = "root@192.0.2.20".into(),
                 ("error", value) => service.status.error = value.into(),
