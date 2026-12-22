@@ -50,6 +50,8 @@ The service reads `authorized_keys` for each login attempt. Without this file, i
 
 ## The app on the TV
 
+![The app SSH with the command for your computer and three example computers](docs/app.jpg)
+
 The app `SSH` shows the command for your computer and the list of the computers that can connect. Each computer has its name and the day of its last connection.
 
 To add a computer:
@@ -57,6 +59,8 @@ To add a computer:
 1. Select `Add a computer`. The TV shows a code with six digits.
 2. Run `ssh root@<TV address>` on the computer, and type the code.
 3. Type a name for the computer. The TV saves the key of the computer, and the shell opens.
+
+![The code on the TV that you type on your computer](docs/code.jpg)
 
 The next connection needs no code. The computer must have an SSH key, and `ssh-keygen` makes one. `ssh` can offer more than one key, and the TV saves the first one. It shows the fingerprint of this key before it asks for the name.
 
