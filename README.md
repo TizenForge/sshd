@@ -28,21 +28,21 @@ To build and install the packages yourself, use these commands. The two other pa
 
 ```sh
 nix build
-tizenforge install result/io.github.tizenforge.sshd.tpk
+tizenforge install --root --autostart result/io.github.tizenforge.sshd.tpk
 nix build .#python3
 tizenforge install result/io.github.tizenforge.sshd.tools.python3.tpk
 nix build .#strace
 tizenforge install result/io.github.tizenforge.sshd.tools.strace.tpk
 ```
 
-Do not use another installer. The TV installer `vd_appinstall` ignores the `on-boot` and `auto-restart` flags, so the service does not start at boot or after its process ends. `tizenforge install` sets the flags, creates the data folder and starts the service.
+Do not use another installer. The TV installer `vd_appinstall` ignores the `on-boot` and `auto-restart` flags, so the service does not start at boot or after its process ends. `tizenforge install --root --autostart` sets the flags, creates the data folder and starts the service.
 
 Then [add your computer](#the-app-on-the-tv) with the app on the TV. You can also write your public keys to `authorized_keys` in the data folder, and connect:
 
 ```sh
 cp ~/.ssh/id_ed25519.pub authorized_keys
-tizenforge push authorized_keys /home/owner/apps_rw/io.github.tizenforge.sshd/data
-tizenforge exec 'chown owner:users /home/owner/apps_rw/io.github.tizenforge.sshd/data/authorized_keys && chmod 600 /home/owner/apps_rw/io.github.tizenforge.sshd/data/authorized_keys'
+tizenforge push --root authorized_keys /home/owner/apps_rw/io.github.tizenforge.sshd/data
+tizenforge exec --root 'chown owner:users /home/owner/apps_rw/io.github.tizenforge.sshd/data/authorized_keys && chmod 600 /home/owner/apps_rw/io.github.tizenforge.sshd/data/authorized_keys'
 ssh root@<TV address>
 ```
 
@@ -119,7 +119,7 @@ In the loader, a script starts through its `#!` line, so `unsigned ./script.py` 
 
 ## Build
 
-`nix build` makes the package. To build a change with cargo and start it on the TV, run `tizenforge run . --dev`. This uses the `loader` and `platform` folders beside this one. A site with its own package IDs uses `sshd.lib.package { prefix = "org.example"; }` and `sshd.lib.tools { prefix = "org.example"; }` in its flake.
+`nix build` makes the package. To build a change with cargo and start it on the TV, run `tizenforge run --root . --dev`. This uses the `loader` and `platform` folders beside this one. A site with its own package IDs uses `sshd.lib.package { prefix = "org.example"; }` and `sshd.lib.tools { prefix = "org.example"; }` in its flake.
 
 ## License
 
