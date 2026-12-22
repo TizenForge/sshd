@@ -5182,14 +5182,14 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-ssh-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "tizenforge-ssh-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "log",
@@ -5204,7 +5204,7 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-sshd"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "libc",
