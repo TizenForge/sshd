@@ -110,6 +110,10 @@ impl Screen {
         }
     }
 
+    pub fn answered(&self) -> bool {
+        self.link.answered()
+    }
+
     fn send(&mut self, action: Action) {
         self.link.send(action, Instant::now());
     }

@@ -76,7 +76,8 @@ export component AppWindow inherits Window {
                 x: Theme.margin;
                 y: 470px;
                 login: root.login;
-                size: 54px;
+                // A command with a port is longer, and the list starts at 1040px.
+                size: root.login.character-count > 22 ? 42px : 54px;
                 prompt: true;
             }
             Line {

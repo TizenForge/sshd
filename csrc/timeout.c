@@ -132,7 +132,8 @@ static void run_command(char *const command[]) {
         if (asprintf(&candidate, "%.*s%s%s", length, path, length == 0 ? "" : "/", command[0]) < 0) {
             return;
         }
-        if (access(candidate, X_OK) == 0) {
+        // A package does not keep the executable bit of its commands, and only root can set it again.
+        if (access(candidate, F_OK) == 0) {
             run(candidate, command);
             return;
         }

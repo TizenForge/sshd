@@ -17,8 +17,10 @@ tizenforge_app::app_main!(main);
 const STEP: Duration = Duration::from_millis(250);
 
 fn main(app: &Application) -> Result<(), Box<dyn std::error::Error>> {
+    let package = app.package_id().to_string();
+    let without_root = tizenforge_ssh_core::without_root(&package);
     // SAFETY: geteuid has no arguments, no side effects and always succeeds.
-    if unsafe { libc::geteuid() } != 0 {
+    if !without_root && unsafe { libc::geteuid() } != 0 {
         return Err("sshd needs the root context to listen on port 22".into());
     }
     // The app process starts with umask 0, and the shells and the SFTP server inherit it.
@@ -26,10 +28,14 @@ fn main(app: &Application) -> Result<(), Box<dyn std::error::Error>> {
     unsafe { libc::umask(0o022) };
     let folders = app.directory_info();
     let data_dir = folders.data;
-    let package = app.package_id().to_string();
     std::fs::create_dir_all(&data_dir)?;
-    let port = env_port("SSHD_PORT", 22);
-    let user = server::current_user();
+    let port = env_port("SSHD_PORT", if without_root { 2222 } else { 22 });
+    let mut user = server::current_user();
+    if without_root {
+        // Smack lets no app write into the home folder of the owner.
+        user.home = data_dir.join("home");
+        std::fs::create_dir_all(&user.home)?;
+    }
     log::info!("sshd: package={package} user={} port={port}", user.name);
 
     let resource = folders.resource.canonicalize()?;
@@ -37,7 +43,7 @@ fn main(app: &Application) -> Result<(), Box<dyn std::error::Error>> {
     let root = resource.ancestors().nth(2).ok_or("the package has no folder")?;
     let packages = root.parent().ok_or("the package has no parent folder")?;
     let tools = tools::ToolPackages::new(packages, &package);
-    let unsigned = tools::unsigned_launcher(root, &data_dir.join("unsigned"));
+    let unsigned = tools::unsigned_launcher(root, &data_dir.join("unsigned"), without_root);
 
     let key = server::host_key(&data_dir).map_err(|error| format!("host key: {error}"))?;
     let config = Arc::new(server::config(key));

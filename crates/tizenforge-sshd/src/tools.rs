@@ -4,7 +4,11 @@ use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-/// The commands in `res/app/bin` of the sshd package and of the optional packages `<package>.tools.<name>`.
+/// The commands of a package. An app without root can read only `shared` of another package.
+const BIN: &str = "shared/res/app/bin";
+
+/// The commands of the sshd package and of the optional packages `<package>.tools.<name>`. The package without root uses
+/// the tools of the package with root.
 pub struct ToolPackages {
     packages: PathBuf,
     package: String,
@@ -13,7 +17,11 @@ pub struct ToolPackages {
 
 impl ToolPackages {
     pub fn new(packages: &Path, package: &str) -> ToolPackages {
-        ToolPackages { packages: packages.to_path_buf(), package: package.to_string(), prefix: format!("{package}.tools.") }
+        ToolPackages {
+            packages: packages.to_path_buf(),
+            package: package.to_string(),
+            prefix: format!("{}.tools.", package.strip_suffix(".user").unwrap_or(package)),
+        }
     }
 
     /// Finds the command folders of sshd and of the installed packages, so a new package works in the next session.
@@ -28,12 +36,15 @@ impl ToolPackages {
         let mut folders: Vec<PathBuf> = entries
             .flatten()
             .filter(|entry| entry.file_name().to_str().is_some_and(|name| name == self.package || name.starts_with(&self.prefix)))
-            .map(|entry| entry.path().join("res/app/bin"))
+            .map(|entry| entry.path().join(BIN))
             .filter(|folder| folder.is_dir())
             .collect();
         folders.sort();
         for folder in &folders {
-            if let Err(error) = make_executable(folder) {
+            // An owner app cannot change its package. unsigned also runs a file without the executable bit.
+            if let Err(error) = make_executable(folder)
+                && error.kind() != io::ErrorKind::PermissionDenied
+            {
                 warn!("sshd: {}: {error}", folder.display());
             }
         }
@@ -41,10 +52,14 @@ impl ToolPackages {
     }
 }
 
+/// The .NET host for a service without root. Its own process is the app launcher of the TV, which accepts no other library.
+const CORERUN: &str = "/usr/share/dotnet.tizen/netcoreapp/corerun";
+
 /// The shell command that starts a program in a new process of the loader of the package at `root`: the .NET host
-/// that runs this process, with `TizenForge.Loader.dll` and the app library `libunsigned.so`.
-pub fn unsigned_launcher(root: &Path, data_dir: &Path) -> Option<String> {
+/// that runs this process, or `CORERUN` without root, with `TizenForge.Loader.dll` and the app library `libunsigned.so`.
+pub fn unsigned_launcher(root: &Path, data_dir: &Path, without_root: bool) -> Option<String> {
     let host = match std::env::current_exe() {
+        _ if without_root => PathBuf::from(CORERUN),
         Ok(host) => host,
         Err(error) => {
             warn!("sshd: the .NET host is unknown: {error}; unsigned is not available");
@@ -53,7 +68,7 @@ pub fn unsigned_launcher(root: &Path, data_dir: &Path) -> Option<String> {
     };
     let loader = root.join("bin/TizenForge.Loader.dll");
     let library = root.join("res/app/libunsigned.so");
-    for file in [&loader, &library] {
+    for file in [&host, &loader, &library] {
         if !file.is_file() {
             warn!("sshd: {} is missing; unsigned is not available", file.display());
             return None;
@@ -146,7 +161,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("sshd-test-tools-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         for package in ["org.example.sshd", "org.example.sshd.tools.b", "org.example.sshd.tools.a", "org.example.other"] {
-            let bin = root.join(package).join("res/app/bin");
+            let bin = root.join(package).join(BIN);
             fs::create_dir_all(&bin).unwrap();
             fs::write(bin.join("command"), "").unwrap();
             fs::set_permissions(bin.join("command"), fs::Permissions::from_mode(0o644)).unwrap();
@@ -154,9 +169,10 @@ mod tests {
         fs::create_dir_all(root.join("org.example.sshd.tools.empty")).unwrap();
 
         let folders = ToolPackages::new(&root, "org.example.sshd").bin_folders();
-        let expected = ["", ".tools.a", ".tools.b"].map(|name| root.join(format!("org.example.sshd{name}/res/app/bin")));
-        assert_eq!(folders, expected);
-        let mode = |package: &str| fs::metadata(root.join(package).join("res/app/bin/command")).unwrap().permissions().mode() & 0o777;
+        let [own, a, b] = ["", ".tools.a", ".tools.b"].map(|name| root.join(format!("org.example.sshd{name}")).join(BIN));
+        assert_eq!(folders, [&own, &a, &b].map(PathBuf::from));
+        assert_eq!(ToolPackages::new(&root, "org.example.sshd.user").bin_folders(), [a, b]);
+        let mode = |package: &str| fs::metadata(root.join(package).join(BIN).join("command")).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode("org.example.sshd.tools.a"), 0o755);
         assert_eq!(mode("org.example.other"), 0o644);
         fs::remove_dir_all(&root).unwrap();

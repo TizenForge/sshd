@@ -18,6 +18,12 @@ int main(int argc, char **argv) {
         fprintf(stderr, "python3: cannot find the folder of the program\n");
         return 127;
     }
+    // CPython finds a bare name only if the file has the executable bit, which a package does not keep.
+    char program[PATH_MAX];
+    if (argc > 0 && !strchr(argv[0], '/')) {
+        strcpy(program, path);
+        argv[0] = program;
+    }
     // The path is <prefix>/bin/<program>.
     for (int i = 0; i < 2; i++) {
         char *slash = strrchr(path, '/');

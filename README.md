@@ -10,7 +10,7 @@ Open a shell on your Samsung TV or copy files over SFTP. The TV shows which comp
 
 ## Install
 
-**Every SSH session has root access.** The service opens port 22 on your network. Only enable it on a network you trust. Samsung Home stays in place.
+**Every SSH session of this package has root access.** The [package without root](#install-without-root) is an alternative. The service opens port 22 on your network. Only enable it on a network you trust. Samsung Home stays in place.
 
 Use a Linux PC with the [TizenForge CLI](https://github.com/TizenForge/tizenforge#getting-started). Test root first. If the root check fails, stop before installation.
 
@@ -22,6 +22,29 @@ tizenforge install ssh
 On a new install, the CLI asks once. **y** permits root and enables autostart. **n** cancels the installation. Without a terminal, the CLI prints the alternatives and stops. A package installed without autostart does not give you a running SSH service.
 
 The current setup flow does not copy your SSH keys automatically. Use **Add a computer** on the TV. If you also want Python and strace, the [full setup](https://github.com/TizenForge/tizenforge/blob/main/docs/setup.md) offers both.
+
+## Install without root
+
+A second package, `io.github.tizenforge.sshd.user`, needs only Developer Mode. It listens on port 2222, and its shells run as the user `owner`. It has a full terminal, SFTP, `unsigned`, `timeout` and the optional packages `python3` and `strace`. Build it and install it from your PC:
+
+```sh
+nix build .#user
+tizenforge install result/io.github.tizenforge.sshd.user.tpk
+```
+
+1. Open the app `SSH without root` on the TV. It starts the service.
+2. Select `Add a computer`. The TV shows a code.
+3. Run `ssh -p 2222 owner@<TV address>` on your PC and enter the code.
+
+The package has these limits:
+
+- The TV does not start the service at boot. Open the app again after a restart of the TV.
+- A session has the rights of a TV app. It cannot read the private files of other apps or change the system.
+- The home folder is `/home/owner/apps_rw/io.github.tizenforge.sshd.user/data/home`. The removal of the package deletes it.
+- `strace -p` cannot trace other apps or the services of the TV.
+- `tizenforge ssh` connects to port 22, so use `ssh -p 2222`.
+
+You can install both packages. Each one has its own keys and its own list of computers. To remove this package, run `tizenforge uninstall io.github.tizenforge.sshd.user`.
 
 ## Remove SSH
 
@@ -111,7 +134,7 @@ nix build .#strace
 tizenforge install result/io.github.tizenforge.sshd.tools.strace.tpk
 ```
 
-`nix build` makes the package. To build a change with cargo and start it on the TV, run `tizenforge run --root . --dev`. This uses the `loader` and `platform` folders beside this one. A site with its own package IDs uses `sshd.lib.package { prefix = "org.example"; }` and `sshd.lib.tools { prefix = "org.example"; }` in its flake.
+`nix build` makes the package. To build a change with cargo and start it on the TV, run `tizenforge run --root . --dev`. This uses the `loader` and `platform` folders beside this one. A site with its own package IDs uses `sshd.lib.package { prefix = "org.example"; }`, with `root = false` for the package without root, and `sshd.lib.tools { prefix = "org.example"; }` in its flake.
 
 > Most of the code and the documentation in this repository were written with AI tools.
 

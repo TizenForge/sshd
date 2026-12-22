@@ -4,7 +4,7 @@ This page describes the server, the app on the TV, the root context of the servi
 
 ## Server
 
-The SSH server runs in the process of the service app, with the crates `russh` and `russh-sftp`. It generates the host key `ssh_host_ed25519_key` in the data folder at the first start. The login name is the user of the process, `root` on the TV, and the shell comes from `/etc/passwd`. The environment variable `SSHD_PORT` changes the port.
+The SSH server runs in the process of the service app, with the crates `russh` and `russh-sftp`. It generates the host key `ssh_host_ed25519_key` in the data folder at the first start. The login name is the user of the process, `root` or `owner` on the TV, and the shell comes from `/etc/passwd`. The environment variable `SSHD_PORT` changes the port.
 
 The server supports pseudo-terminals, window size changes and SFTP, but no port forwarding. Relative SFTP paths start at the home folder. The SFTP extensions are `posix-rename`, `hardlink`, `fsync`, `limits`, `expand-path`, `statvfs` and `fstatvfs`. `scp -O` uses `/usr/bin/scp` of the TV.
 
@@ -36,6 +36,27 @@ The manifest requests the `root` context. The .NET host of loader gets root thro
 
 The shell of a session starts with a real `execve`, so it and the programs of the TV run natively, with a new process image. A shell in the loader would share the state of the sshd process: for example, `app_launcher` waited for ever on an `eventfd` of GLib that the session had closed.
 
+## The package without root
+
+`package { root = false; }` in `flake.nix` makes the package `<prefix>.sshd.user` from the same two libraries. The ID selects the variant at run time (`without_root` in `tizenforge-ssh-core`), so the code has no build option for it. The service then keeps the `owner` context and listens on port 2222.
+
+A probe app measured the `owner` context on the S90C with Tizen 7.0 on 2026-12-22. The process has uid 5001, no capabilities and the Smack label `User::Pkg::<package>`.
+
+| Operation | Result |
+| --- | --- |
+| `execve` of `/bin/bash`, `/bin/ls` and `corerun`, which have the Smack label `_` | works |
+| `/dev/ptmx` and a shell with job control on `/dev/pts/<n>` | works |
+| listen on port 2222, with the privilege `internet` | works |
+| listen on port 22 | `Permission denied` |
+| read `res/app` of another package | `Permission denied` |
+| write into its own `res/app` or into `/home/owner` | `Permission denied` |
+
+Thus the shells are native, as with root. The two packages use the same tool packages. The installer turns off autostart, and only root can turn it on. The screen therefore starts the service with the privilege `appmanager.launch`, and starts it again when it does not answer for 5 s.
+
+The home folder of the sessions is `home` in the data folder of the package, because an app cannot write into `/home/owner`.
+
+The process of an owner app is the app launcher of the TV, which cannot start another library. Thus `unsigned` uses `/usr/share/dotnet.tizen/netcoreapp/corerun`.
+
 ## The unsigned command
 
 `unsigned` is a bash function in the environment of each session (`BASH_FUNC_unsigned%%`). It starts the .NET host of the sshd process with `TizenForge.Loader.dll` of the package and the app library `libunsigned.so` (`csrc/unsigned.c`). That library calls `tizenforge_set_load_all`, so the loader runs every ELF program of its process tree in-process. Then it starts the command in a child process, waits for it and gives its exit status. See `docs/uep.md` in the `loader` repository for the reason why the kernel accepts the unsigned code.
@@ -62,8 +83,10 @@ A program that sends its stderr to a file or to `/dev/null` gives no hint, becau
 
 ## Tool packages
 
-A tool package has the ID `<ID of sshd>.tools.<name>`, and its commands are in `res/app/bin`. At the start of each session, sshd finds these packages next to its own package and adds their `bin` folders and its own to `PATH`, before the folders of the TV. Each command of these folders also gets a bash function that calls `unsigned`, so the command works without the prefix. A new package works in the next session. Install only tool packages that you trust, because the sessions run as root.
+A tool package has the ID `<ID of sshd>.tools.<name>`, and its commands are in `shared/res/app/bin`, because an app without root can read only `shared` of another package. At the start of each session, sshd finds these packages next to its own package and adds their `bin` folders and its own to `PATH`, before the folders of the TV. Each command of these folders also gets a bash function that calls `unsigned`, so the command works without the prefix. A new package works in the next session. Install only tool packages that you trust, because the sessions run as root.
 
 To add a tool, add an entry to `tools` in `flake.nix`. The program must be a position-independent executable without static TLS. Each package also has a hidden service app that does nothing (`csrc/tool.c`), because `tizenforge` and the TV installer need an app in a package.
 
 Python comes from [python-build-standalone](https://github.com/astral-sh/python-build-standalone). Its `python3` program uses static TLS, so `csrc/python.c` replaces it and loads `libpython3.14.so.1.0`. The strace build has a patch for the loader, because the loader sends no kernel exec event.
+
+A package does not keep the executable bit of its files. With root, sshd sets it again at the start of a session. Without root nothing can set it, so `python.c`, `timeout.c` and the strace patch find a command in `PATH` without this bit. A new tool that searches `PATH` itself needs the same change.

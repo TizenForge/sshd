@@ -61,7 +61,8 @@ impl Service {
                     (0..9).for_each(|i| add(&format!("m{i}"), &format!("computer {i}"), i == 6, day::now() - i * 40 * day));
                 }
                 ("on", value) => service.status.on = value == "1",
-                ("login", _) => service.status.login = "root@192.0.2.20".into(),
+                ("login", "") => service.status.login = "root@192.0.2.20".into(),
+                ("login", value) => service.status.login = value.into(),
                 ("error", value) => service.status.error = value.into(),
                 ("pairing", value) => service.pairing = value.into(),
                 ("silent", _) => service.silent = true,

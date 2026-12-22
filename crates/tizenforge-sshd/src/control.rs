@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tizenforge_ssh_core::files;
+use tizenforge_ssh_core::login;
 use tizenforge_ssh_core::request::{self, Action, Request};
 use tizenforge_ssh_core::status::{self, Key, Status};
 use tokio::net::TcpListener;
@@ -90,7 +91,7 @@ impl Control {
         self.listen(now);
         if now >= self.address {
             self.address = now + ADDRESS;
-            self.login = address().map(|address| format!("{}@{address}", self.state.user.name)).unwrap_or_default();
+            self.login = address().map(|address| login(&self.state.user.name, &address.to_string(), self.port)).unwrap_or_default();
         }
         self.read_keys();
         self.record_logins();

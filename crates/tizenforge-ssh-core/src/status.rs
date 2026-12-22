@@ -6,7 +6,7 @@ pub struct Status {
     /// The ID of the last request.
     pub done: u64,
     pub on: bool,
-    /// The user and the address for the command, or empty without a network.
+    /// The arguments of `ssh` for the command, or empty without a network.
     pub login: String,
     pub error: String,
     pub keys: Vec<Key>,

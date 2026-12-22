@@ -163,7 +163,8 @@
           extraFiles = [
             {
               source = "${files}";
-              target = "res/app";
+              # Smack lets an app without root read only the shared folder of another package.
+              target = "shared/res/app";
             }
           ];
           inherit prefix version;
@@ -192,29 +193,35 @@
           ${pkgs.jetbrains-mono}/share/fonts/truetype/JetBrainsMono-SemiBold.ttf
       '';
       package =
-        { prefix }:
+        {
+          prefix,
+          # Without root, sshd listens on port 2222 and the shells run as the user of the apps.
+          root ? true,
+        }:
         let
+          # tizenforge-ssh-core finds the variant without root by this ID.
+          id = if root then "sshd" else "sshd.user";
           ui = loader.lib.nativeApp {
             workspace = ./.;
             package = "tizenforge-ssh-ui";
             inherit platform;
-            id = "sshd";
             name = "SSH";
-            inherit prefix;
+            inherit id prefix;
           };
         in
         loader.lib.nativeApp {
           workspace = ./.;
           package = "tizenforge-sshd";
           inherit platform;
-          id = "sshd";
-          name = "SSH Service";
+          name = if root then "SSH Service" else "SSH Service without root";
           # The launcher finds the banner beside the square icon.
           icon = ./icon.png;
           service = true;
-          onBoot = true;
-          autoRestart = true;
-          context = "root";
+          # Only root can turn on the autostart, so the screen starts the service without root.
+          onBoot = root;
+          autoRestart = root;
+          context = if root then "root" else "owner";
+          privileges = pkgs.lib.optionals (!root) [ "internet" "network.get" "appmanager.launch" ];
           repository = "https://github.com/TizenForge/sshd";
           # The tests connect with the OpenSSH client, scp and sftp.
           testInputs = [ pkgs.openssh ];
@@ -225,7 +232,7 @@
             }
             {
               source = "${programs}/bin/timeout";
-              target = "res/app/bin/timeout";
+              target = "shared/res/app/bin/timeout";
             }
             {
               source = fonts;
@@ -233,7 +240,7 @@
             }
             {
               source = ./banner.png;
-              target = "shared/res/sshd-banner.png";
+              target = "shared/res/${id}-banner.png";
             }
           ];
           licenses = {
@@ -246,26 +253,31 @@
           # The UI must be the first entry: Tizen can start another app of the package instead of a service in this place.
           extraApps = [
             {
-              appId = "${prefix}.sshd.ui";
-              name = "SSH";
-              icon = "sshd.png";
+              appId = "${prefix}.${id}.ui";
+              name = if root then "SSH" else "SSH without root";
+              icon = "${id}.png";
               library = "${ui.native}/libtizenforge_ssh_ui.so";
               metadata."http://samsung.com/tv/metadata/use.network" = "false";
             }
           ];
-          inherit prefix;
+          inherit id prefix;
         };
       prefix = "io.github.tizenforge";
       app = package { inherit prefix; };
+      user = package {
+        inherit prefix;
+        root = false;
+      };
     in
     {
       lib = { inherit package tools; };
       packages.x86_64-linux = {
         default = app;
         inherit (app) debug;
+        inherit user;
       }
       // tools { inherit prefix; };
-      checks.x86_64-linux = app.checks // tools { inherit prefix; };
+      checks.x86_64-linux = app.checks // { inherit user; } // tools { inherit prefix; };
       apps.x86_64-linux = app.apps;
       devShells.x86_64-linux.default = loader.devShells.x86_64-linux.default;
       formatter.x86_64-linux = loader.formatter.x86_64-linux;
