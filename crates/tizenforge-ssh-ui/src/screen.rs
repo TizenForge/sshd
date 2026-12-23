@@ -67,8 +67,10 @@ pub struct Screen {
     on: Option<bool>,
     /// 0 pairs a new device, and the devices come after it.
     index: usize,
-    /// The fingerprint of the selected row, so that the selection survives a change of the list. Empty for the first row.
+    /// The fingerprint of the selected row, so that the selection survives a change of the list. Empty for the button.
     selected: String,
+    /// The fingerprint of the row that had the focus last. Right goes back to it.
+    recent: String,
     top: usize,
     rows: Rc<VecModel<Device>>,
 }
@@ -76,8 +78,18 @@ pub struct Screen {
 impl Screen {
     pub fn new(ui: AppWindow, folder: PathBuf) -> Screen {
         let link = Link::new(&folder, Instant::now());
-        let mut screen =
-            Screen { ui, link, view: View::Main, switch: false, on: None, index: 0, selected: String::new(), top: 0, rows: Rc::default() };
+        let mut screen = Screen {
+            ui,
+            link,
+            view: View::Main,
+            switch: false,
+            on: None,
+            index: 0,
+            selected: String::new(),
+            recent: String::new(),
+            top: 0,
+            rows: Rc::default(),
+        };
         screen.ui.set_rows(ModelRc::from(screen.rows.clone()));
         screen.arrange();
         screen.show();
@@ -155,8 +167,11 @@ impl Screen {
     fn select(&mut self, index: usize) {
         self.index = index.min(self.keys().len());
         self.selected = self.device().map(|key| key.fingerprint.clone()).unwrap_or_default();
-        let count = self.keys().len();
-        self.top = self.top.min(self.index.saturating_sub(1)).max(self.index.saturating_sub(VIEW)).min(count.saturating_sub(VIEW));
+        if let Some(row) = self.index.checked_sub(1) {
+            self.recent = self.selected.clone();
+            self.top = self.top.min(row).max(self.index.saturating_sub(VIEW));
+        }
+        self.top = self.top.min(self.keys().len().saturating_sub(VIEW));
     }
 
     pub fn key(&mut self, key: Key, repeat: bool) {
@@ -189,12 +204,18 @@ impl Screen {
             (View::Menu { .. }, _) => {}
             (View::Main, Key::Back) => _ = slint::quit_event_loop(),
             (View::Main, Key::Down) if self.switch => self.switch = false,
-            (View::Main, _) if self.switch => {}
-            (View::Main, Key::Down) if on => self.select(self.index + 1),
-            (View::Main, Key::Up) if on => {
-                self.switch = self.index == 0;
-                self.select(self.index.saturating_sub(1));
+            (View::Main, Key::Left) if on => {
+                self.switch = false;
+                self.select(0);
             }
+            (View::Main, _) if self.switch => {}
+            (View::Main, Key::Right) if on && self.index == 0 => {
+                let row = self.keys().iter().position(|key| key.fingerprint == self.recent).unwrap_or(0);
+                self.select(row + 1);
+            }
+            (View::Main, Key::Down) if on && self.index > 0 => self.select(self.index + 1),
+            (View::Main, Key::Up) if on && self.index > 1 => self.select(self.index - 1),
+            (View::Main, Key::Up) if on => self.switch = true,
             (View::Main, _) => {}
         }
     }

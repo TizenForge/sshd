@@ -1,16 +1,18 @@
 # name | lines of the status with ; between them, NAMES for three devices, MANY for more | keys
 main        | on 1; login; NAMES |
 first       | on 1; login |
-bottom      | on 1; login; NAMES | down down down
-many        | on 1; login; NAMES; MANY | down down down down down down down down down down down down down
-menu        | on 1; login; NAMES | down ok
-menu-away   | on 1; login; NAMES | down down ok down
-menu-low    | on 1; login; NAMES; MANY | down down down down down down down down down down down ok
+bottom      | on 1; login; NAMES | right down down
+many        | on 1; login; NAMES; MANY | right down down down down down down down down down down down down left
+many-back   | on 1; login; NAMES; MANY | right down down down down down down down left right
+one-row     | on 1; login; NAMES | right down up up left right
+menu        | on 1; login; NAMES | right ok
+menu-away   | on 1; login; NAMES | right down ok down
+menu-low    | on 1; login; NAMES; MANY | right down down down down down down down down down down ok
 switch      | on 1; login; NAMES | up
 turned-off  | on 1; login; NAMES | up ok
 off         | on 0; login; NAMES |
 turned-on   | on 0; login; NAMES | ok
-removed     | on 1; login; NAMES | down down ok down ok
+removed     | on 1; login; NAMES | right down ok down ok
 code        | on 1; login; pairing code 482917 | ok
 naming      | on 1; login; pairing naming | ok
 added       | on 1; login; NAMES; pairing added SHA256:c | ok

@@ -59,8 +59,8 @@ export component AppWindow inherits Window {
     callback key(string, bool);
 
     property <length> pitch: Theme.row-pitch;
-    property <length> pair-top: max(168px, 444px - root.rows.length * root.pitch / 2);
-    property <length> list-top: root.pair-top + 180px;
+    // A short list starts beside the button that pairs a device.
+    property <length> list-top: min(414px, 582px - min(root.rows.length, 7) * root.pitch / 2);
     // The top of the selected row on the screen.
     property <length> row-y: root.list-top + (root.index - 1 - root.top-row) * root.pitch;
 
@@ -105,7 +105,6 @@ export component AppWindow inherits Window {
                     x: 760px;
                     y: 556px;
                     width: 400px;
-                    round: true;
                     focused: !root.switch-focused;
                 }
             }
@@ -113,23 +112,23 @@ export component AppWindow inherits Window {
                 shown: root.rows.length > 0;
                 Line {
                     x: Theme.margin;
-                    baseline: root.login != "" ? 492px : 545px;
+                    baseline: 600px;
                     text: root.login != "" ? "Already paired? Connect with" : root.answered ? "The TV has no network." : "";
-                    font-size: root.login != "" ? Theme.body : Theme.lead;
+                    font-size: Theme.body;
                     color: root.login != "" ? Theme.dim : Theme.soft;
                 }
                 if root.login != "": Command {
                     x: Theme.margin;
-                    y: 516px;
+                    y: 624px;
                     login: root.login;
                     // A command with a port is longer, and the list starts at 1040px.
                     size: root.login.character-count > 22 ? 42px : 54px;
                     prompt: true;
                 }
                 PairButton {
-                    x: 1040px;
-                    y: root.pair-top;
-                    width: 784px;
+                    x: Theme.margin;
+                    y: 414px;
+                    width: 400px;
                     focused: root.index == 0 && !root.switch-focused;
                 }
                 Label {

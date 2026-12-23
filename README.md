@@ -4,7 +4,7 @@
 
 Open a shell on your Samsung TV or copy files over SFTP. The TV shows which devices have access. You can disconnect one device or turn SSH off with the remote.
 
-![The screen of SSH (User) has the button Pair a device above a list of three paired devices. The laptop is connected. The login command is on the left.](docs/app.jpg)
+![The screen of SSH (User) has the button Pair a device above the login command. On the right is a list of three paired devices. The laptop is connected.](docs/app.jpg)
 
 *The screen shows example data.*
 

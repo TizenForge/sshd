@@ -7,18 +7,17 @@ export struct Device {
     connected: bool,
 }
 
-// A plus and a text, on a row of the list or on a round button.
+// A round button with a plus.
 export component PairButton inherits Rectangle {
     in property <bool> focused;
-    in property <bool> round;
     height: Theme.row;
-    border-radius: root.round ? self.height / 2 : Theme.radius;
-    background: root.focused ? Theme.focus-fill : root.round ? Theme.fill : transparent;
+    border-radius: self.height / 2;
+    background: root.focused ? Theme.focus-fill : Theme.fill;
     HorizontalLayout {
         padding-left: 28px;
         padding-right: 28px;
         spacing: 18px;
-        alignment: root.round ? center : start;
+        alignment: center;
         VerticalLayout {
             alignment: center;
             Plus { ink: root.focused ? Theme.ink : Theme.text; }
