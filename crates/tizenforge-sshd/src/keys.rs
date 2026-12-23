@@ -1,4 +1,4 @@
-//! The `authorized_keys` file. The comment of a key is the name of the computer.
+//! The `authorized_keys` file. The comment of a key is the name of the device.
 use russh::keys::ssh_key::HashAlg;
 use russh::keys::{PublicKey, PublicKeyBase64};
 use std::io;
@@ -98,7 +98,7 @@ pub fn remove(folder: &Path, unwanted: &str) -> io::Result<()> {
 fn clean(name: &str) -> String {
     let words: Vec<&str> = name.split(|c: char| c.is_whitespace() || c.is_control()).filter(|word| !word.is_empty()).collect();
     let name: String = words.join(" ").chars().take(NAME_LIMIT).collect();
-    if name.is_empty() { "Computer".into() } else { name.trim_end().into() }
+    if name.is_empty() { "Device".into() } else { name.trim_end().into() }
 }
 
 #[cfg(test)]
@@ -142,7 +142,7 @@ mod tests {
         assert!(allows(&dir, first.public_key()) && allows(&dir, second.public_key()));
         remove(&dir, &fingerprint(second.public_key())).unwrap();
         assert_eq!(fs::read_to_string(dir.join(FILE)).unwrap(), format!("{start}\n"));
-        assert_eq!([clean("\n"), clean(&"x".repeat(99))], ["Computer".to_string(), "x".repeat(NAME_LIMIT)]);
+        assert_eq!([clean("\n"), clean(&"x".repeat(99))], ["Device".to_string(), "x".repeat(NAME_LIMIT)]);
         fs::remove_dir_all(&dir).unwrap();
     }
 }

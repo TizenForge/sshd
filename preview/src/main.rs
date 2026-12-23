@@ -57,8 +57,8 @@ impl Service {
                     add("c", "build-server", false, 0);
                 }
                 ("MANY", _) => {
-                    add("long", "a computer with a name that is too long for one line of the list", false, 0);
-                    (0..9).for_each(|i| add(&format!("m{i}"), &format!("computer {i}"), i == 6, day::now() - i * 40 * day));
+                    add("long", "a device with a name that is too long for one line of the list", false, 0);
+                    (0..9).for_each(|i| add(&format!("m{i}"), &format!("device {i}"), i == 6, day::now() - i * 40 * day));
                 }
                 ("on", value) => service.status.on = value == "1",
                 ("login", "") => service.status.login = "-p 2222 owner@192.0.2.20".into(),

@@ -1,4 +1,4 @@
-# name | lines of the status with ; between them, NAMES for three computers, MANY for more | keys
+# name | lines of the status with ; between them, NAMES for three devices, MANY for more | keys
 main        | on 1; login; NAMES |
 first       | on 1; login |
 bottom      | on 1; login; NAMES | down down down

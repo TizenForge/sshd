@@ -1,6 +1,6 @@
 import { Theme, Label, Plus } from "@tizenforge";
 
-export struct Computer {
+export struct Device {
     name: string,
     // The word Connected, or the day of the last connection.
     note: string,
@@ -8,7 +8,7 @@ export struct Computer {
 }
 
 // A plus and a text, on a row of the list or on a round button.
-export component AddButton inherits Rectangle {
+export component PairButton inherits Rectangle {
     in property <bool> focused;
     in property <bool> round;
     height: Theme.row;
@@ -24,15 +24,15 @@ export component AddButton inherits Rectangle {
             Plus { ink: root.focused ? Theme.ink : Theme.text; }
         }
         Label {
-            text: "Add a computer";
+            text: "Pair a device";
             font-weight: 600;
             color: root.focused ? Theme.ink : Theme.text;
         }
     }
 }
 
-export component ComputerRow inherits Rectangle {
-    in property <Computer> data;
+export component DeviceRow inherits Rectangle {
+    in property <Device> data;
     in property <bool> focused;
     height: Theme.row;
     border-radius: Theme.radius;

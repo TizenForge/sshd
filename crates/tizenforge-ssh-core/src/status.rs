@@ -32,7 +32,7 @@ pub struct Pairing {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Code(String),
-    /// The code was correct, and the user types a name on the computer.
+    /// The code was correct, and the user types a name on the device.
     Naming,
     /// The fingerprint of the new key.
     Added(String),

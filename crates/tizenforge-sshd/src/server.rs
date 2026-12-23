@@ -213,7 +213,7 @@ struct ChannelSettings {
     env: Vec<(String, String)>,
 }
 
-/// The question for a new computer.
+/// The question for a new device.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Question {
     None,
@@ -225,7 +225,7 @@ struct Connection {
     id: u64,
     end: Arc<Notify>,
     state: Arc<ServerState>,
-    /// The first key that the computer offered and that has no access.
+    /// The first key that the device offered and that has no access.
     offered: Option<PublicKey>,
     question: Question,
     pending: HashMap<ChannelId, ChannelSettings>,
@@ -241,7 +241,7 @@ impl Connection {
         Connection { id, end, state, offered: None, question: Question::None, pending: HashMap::new(), sessions: HashMap::new() }
     }
 
-    /// While the TV shows a code, a new computer can also answer a question.
+    /// While the TV shows a code, a new device can also answer a question.
     fn reject(&self, user: &str) -> Auth {
         let mut methods = vec![MethodKind::PublicKey];
         // Without a code on the TV, this method only tells the user what to do.
@@ -264,12 +264,12 @@ impl Connection {
         let prompts: Vec<(Cow<'static, str>, bool)> = match question {
             Question::None => vec![],
             Question::Code => vec![("Code on the TV: ".into(), true)],
-            Question::Name => vec![("Name of this computer: ".into(), true)],
+            Question::Name => vec![("Name of this device: ".into(), true)],
         };
         Auth::Partial { name: "".into(), instructions: text.into(), prompts: prompts.into() }
     }
 
-    /// Checks the code of a new computer.
+    /// Checks the code of a new device.
     fn check_code(&mut self, user: &str, answer: &str) -> std::io::Result<Auth> {
         let correct = match self.state.pairing().as_mut() {
             Some(pairing) => pairing.answer(self.id, answer)?,
@@ -285,7 +285,7 @@ impl Connection {
         })
     }
 
-    /// Saves the key of the new computer and accepts the login.
+    /// Saves the key of the new device and accepts the login.
     fn save(&mut self, user: &str, name: &str) -> std::io::Result<Auth> {
         let mut pairing = self.state.pairing();
         let (Some(pairing), Some(key)) = (pairing.as_mut().filter(|pairing| pairing.owned_by(self.id)), &self.offered) else {
@@ -295,7 +295,7 @@ impl Connection {
         keys::add(&self.state.folder, key, name)?;
         pairing.finish(keys::fingerprint(key));
         self.state.login(self.id, key);
-        info!("sshd: added a new computer");
+        info!("sshd: paired a new device");
         Ok(Auth::Accept)
     }
 
@@ -334,8 +334,7 @@ impl Drop for Connection {
 const LOGIN_BANNER: &str =
     "TizenForge SSH: the TV runs only signed programs. Use unsigned <command> to run your own program in the loader.\n";
 
-const ADD_A_COMPUTER: &str =
-    "The TV does not know this computer. Open the SSH app on the TV and select \"Add a computer\". Then connect again.";
+const PAIR_A_DEVICE: &str = "This device is not paired. Open the SSH app on the TV and select \"Pair a device\". Then connect again.";
 
 impl Handler for Connection {
     type Error = russh::Error;
@@ -385,11 +384,11 @@ impl Handler for Connection {
         }
         let result = match (self.question, answer) {
             (_, None) if self.offered.is_none() => {
-                let text = "This computer has no SSH key. Run ssh-keygen, and then connect again.";
+                let text = "This device has no SSH key. Run ssh-keygen, and then connect again.";
                 Ok(self.ask(Question::None, text))
             }
-            (_, None) if !self.can_pair(user) => Ok(self.ask(Question::None, ADD_A_COMPUTER)),
-            (_, None) => Ok(self.ask(Question::Code, "The TV does not know this computer yet.")),
+            (_, None) if !self.can_pair(user) => Ok(self.ask(Question::None, PAIR_A_DEVICE)),
+            (_, None) => Ok(self.ask(Question::Code, "This device is not paired yet.")),
             (Question::Code, Some(answer)) => self.check_code(user, &answer),
             (Question::Name, Some(answer)) => self.save(user, &answer),
             (Question::None, Some(_)) => {
@@ -399,7 +398,7 @@ impl Handler for Connection {
             }
         };
         Ok(result.unwrap_or_else(|error| {
-            warn!("sshd: cannot add a computer: {error}");
+            warn!("sshd: cannot pair a device: {error}");
             self.reject(user)
         }))
     }
@@ -838,7 +837,7 @@ pub(crate) mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_new_computer_gets_access_with_the_code() {
+    async fn a_new_device_gets_access_with_the_code() {
         let dir = temp_dir("pairing");
         let (state, addr, options) = start_system_server(&dir).await;
         fs::remove_file(dir.join(keys::FILE)).unwrap();
@@ -846,7 +845,7 @@ pub(crate) mod tests {
         let (output, questions) = answer(&dir, addr, &options, "000000", "exit 7").await;
         assert_eq!((output.status.code(), questions.as_str()), (Some(255), ""), "without a code on the TV there is no question");
         let text = String::from_utf8_lossy(&output.stderr).into_owned();
-        assert_eq!(text.matches("Add a computer").count(), 1, "{text}");
+        assert_eq!(text.matches("Pair a device").count(), 1, "{text}");
 
         *state.pairing() = Some(Pairing::new(1, std::time::Instant::now()).unwrap());
         let wrong = if shown_code(&state) == "111111" { "222222" } else { "111111" };
@@ -866,12 +865,12 @@ pub(crate) mod tests {
         assert_eq!(state.take_logins(), BTreeSet::from([fingerprint]));
 
         let (output, questions) = answer(&dir, addr, &options, "000000", "exit 7").await;
-        assert_eq!((output.status.code(), questions.as_str()), (Some(7), ""), "the TV knows the computer now");
+        assert_eq!((output.status.code(), questions.as_str()), (Some(7), ""), "the TV knows the device now");
         fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_computer_without_a_key_gets_no_question() {
+    async fn a_device_without_a_key_gets_no_question() {
         let dir = temp_dir("pairing-no-key");
         let (state, addr, mut options) = start_system_server(&dir).await;
         options[3] = "/dev/null".into();

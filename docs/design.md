@@ -14,17 +14,17 @@ Each package has a service app, `<package>.service`, and an owner app with the s
 
 | File | Writer | Content |
 | --- | --- | --- |
-| `authorized_keys` | service, `tizenforge setup`, user | the keys, with the name of the computer as the comment |
+| `authorized_keys` | service, `tizenforge setup`, user | the keys, with the name of the device as the comment |
 | `ssh.request` | app | one request with a number: `on`, `off`, `disconnect`, `remove`, `pair` or `stop-pairing` |
-| `ssh.status` | service | the number of the last request, the switch, the address, the computers and the code |
+| `ssh.status` | service | the number of the last request, the switch, the address, the devices and the code |
 | `ssh.conf` | service | `on` or `off`; without this file, SSH is on |
 | `ssh.last` | service | the time of the last connection of each key, exact to one hour |
 
 The service looks for a new request each 250 ms and writes the status only after a change. It ignores a request from before its start. The app writes its request again after 5 s without an answer, and then shows that the service does not answer.
 
-## The code for a new computer
+## The code for a new device
 
-The server offers only public key login. While the app shows a code, a client with an unknown key can also use `keyboard-interactive` for its two questions, the code and the name. The server remembers the first key that the client offers and adds it to `authorized_keys` after the two answers. The client sends no signature for this key: a computer that offers a key of another computer gives access to that other computer, but only with the code from the TV.
+The server offers only public key login. While the app shows a code, a client with an unknown key can also use `keyboard-interactive` for its two questions, the code and the name. The server remembers the first key that the client offers and adds it to `authorized_keys` after the two answers. The client sends no signature for this key: a device that offers a key of another device gives access to that other device, but only with the code from the TV.
 
 A code is random, works one time and ends after five minutes. The app repeats its request each 2 s while the code is on the screen, and the service deletes the code 7 s after the last request. An attacker in the network has nine attempts for one opening of the screen: three codes with three answers each, for one million possible codes. No password login exists at other times.
 
@@ -32,7 +32,7 @@ A code is random, works one time and ends after five minutes. The app repeats it
 
 ## The two packages
 
-`package { root = true; }` in `flake.nix` makes `<prefix>.sshd.root`, and without the argument it makes `<prefix>.sshd.user`. Both have the same two libraries. The ID selects the variant at run time (`without_root` in `tizenforge-ssh-core`), so the code has no build option for it. The packages share no files, so a computer in the list of one package has no access to the other one.
+`package { root = true; }` in `flake.nix` makes `<prefix>.sshd.root`, and without the argument it makes `<prefix>.sshd.user`. Both have the same two libraries. The ID selects the variant at run time (`without_root` in `tizenforge-ssh-core`), so the code has no build option for it. The packages share no files, so a device in the list of one package has no access to the other one.
 
 `sshd.root` requests the `root` context in its manifest. The .NET host of loader gets root through `libtfroot.so` and starts the app library in a new process. If this fails, the app does not listen on port 22. `sshd.user` does not request root. It keeps the `owner` context and listens on port 2222.
 

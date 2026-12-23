@@ -1,6 +1,6 @@
-//! The state of the window: the focus, the list of the computers, the menu of a computer and the code.
+//! The state of the window: the focus, the list of the devices, the menu of a device and the code.
 use crate::link::Link;
-use crate::{AppWindow, Computer, controls, day};
+use crate::{AppWindow, Device, controls, day};
 use slint::{Model, ModelRc, SharedString, VecModel};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -12,7 +12,7 @@ use tizenforge_system::UiSound;
 pub const STEP: Duration = Duration::from_millis(250);
 /// The service removes the code 7 s after the last request.
 const REPEAT: Duration = Duration::from_secs(2);
-/// The computers on the screen.
+/// The devices on the screen.
 const VIEW: usize = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,12 +65,12 @@ pub struct Screen {
     switch: bool,
     /// The choice of the user, until the service has done it.
     on: Option<bool>,
-    /// 0 adds a computer, and the computers come after it.
+    /// 0 pairs a new device, and the devices come after it.
     index: usize,
     /// The fingerprint of the selected row, so that the selection survives a change of the list. Empty for the first row.
     selected: String,
     top: usize,
-    rows: Rc<VecModel<Computer>>,
+    rows: Rc<VecModel<Device>>,
 }
 
 impl Screen {
@@ -131,8 +131,8 @@ impl Screen {
         &self.link.status.keys
     }
 
-    /// The selected computer.
-    fn computer(&self) -> Option<&Entry> {
+    /// The selected device.
+    fn device(&self) -> Option<&Entry> {
         self.keys().get(self.index.checked_sub(1)?)
     }
 
@@ -154,7 +154,7 @@ impl Screen {
 
     fn select(&mut self, index: usize) {
         self.index = index.min(self.keys().len());
-        self.selected = self.computer().map(|key| key.fingerprint.clone()).unwrap_or_default();
+        self.selected = self.device().map(|key| key.fingerprint.clone()).unwrap_or_default();
         let count = self.keys().len();
         self.top = self.top.min(self.index.saturating_sub(1)).max(self.index.saturating_sub(VIEW)).min(count.saturating_sub(VIEW));
     }
@@ -207,7 +207,7 @@ impl Screen {
                 self.switch = false;
                 self.send(if on { Action::On } else { Action::Off });
             }
-            View::Main => match self.computer() {
+            View::Main => match self.device() {
                 Some(key) => {
                     let first = if key.connected { Item::Disconnect } else { Item::Cancel };
                     self.view = View::Menu { key: key.fingerprint.clone(), items: [first, Item::Remove], index: 0 };
@@ -257,10 +257,10 @@ impl Screen {
         ui.set_answered(self.link.answered());
         ui.set_switch_focused(self.switch);
         let now = day::now();
-        let rows: Vec<Computer> = self
+        let rows: Vec<Device> = self
             .keys()
             .iter()
-            .map(|key| Computer {
+            .map(|key| Device {
                 name: key.name.as_str().into(),
                 note: if key.connected { "Connected".into() } else { day::name(key.last, now).into() },
                 connected: key.connected,
@@ -288,7 +288,7 @@ impl Screen {
         if let View::Code { session, .. } = self.view {
             let state = self.state(session);
             let (step, title) = match state {
-                Some(State::Code(_)) => (0, "Type this code on your computer"),
+                Some(State::Code(_)) => (0, "Type this code on your device"),
                 Some(State::Naming) => (1, "The code is correct"),
                 Some(State::TooManyTries) => (2, "Too many wrong codes"),
                 Some(State::TimeOver) => (2, "The code is too old"),

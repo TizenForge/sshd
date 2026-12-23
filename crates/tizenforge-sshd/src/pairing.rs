@@ -1,4 +1,4 @@
-//! The code that lets a new computer in. A person reads it on the TV and types it on the computer.
+//! The code that lets a new device in. A person reads it on the TV and types it on the device.
 use std::fs::File;
 use std::io::{self, Read};
 use std::time::{Duration, Instant};
