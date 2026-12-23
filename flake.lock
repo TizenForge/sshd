@@ -5,11 +5,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1797993528,
-        "narHash": "sha256-CE5MzGvd9bd3FfC9vgGvwLYkbQ21vq7jMEPwR2x1Quk=",
+        "lastModified": 1798050045,
+        "narHash": "sha256-SyEXgpjc8gP/Sg+HN/VEKMrEuyDdEZciVHhYc9ZytB0=",
         "ref": "refs/heads/main",
-        "rev": "91e4c47c986bc70b0112ba89e21b5bc8716b5b5c",
-        "revCount": 5,
+        "rev": "37f415b513e2a18e62eedd2d1dde3abf83200c41",
+        "revCount": 6,
         "type": "git",
         "url": "https://github.com/TizenForge/loader.git"
       },
