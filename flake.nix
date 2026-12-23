@@ -262,7 +262,9 @@
               metadata."http://samsung.com/tv/metadata/use.network" = "false";
             }
           ];
-          inherit id name prefix;
+          # The Startup page of the TizenForge app shows this name, with a mark for root.
+          name = "SSH Service";
+          inherit id prefix;
         };
       prefix = "io.github.tizenforge";
       user = package { inherit prefix; };
