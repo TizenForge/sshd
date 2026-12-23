@@ -1,6 +1,6 @@
 # How TizenForge SSH works
 
-This page describes the server, the app on the TV, the two packages and the tool packages. The [README](../README.md) describes the installation and the use.
+This page describes the server, the app on the TV, the two packages and the tool packages. The [README](../README.md) describes the installation and the use, and [Tools](tools.md) describes the commands of a session.
 
 ## Server
 
