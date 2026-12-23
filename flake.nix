@@ -222,8 +222,9 @@
           onBoot = true;
           autoRestart = true;
           context = if root then "root" else "owner";
-          # The screen starts the service.
-          privileges = [ "internet" "network.get" "appmanager.launch" ];
+          # A user session has the privileges of its package, so request all public ones for development on the TV.
+          # The root service does not use them. Its screen has no root and needs appmanager.launch to start the service.
+          privileges = if root then [ "appmanager.launch" ] else import ./nix/public-privileges.nix;
           repository = "https://github.com/TizenForge/sshd";
           # The tests connect with the OpenSSH client, scp and sftp.
           testInputs = [ pkgs.openssh ];

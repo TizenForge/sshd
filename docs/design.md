@@ -59,6 +59,21 @@ The home folder of the sessions is `home` in the data folder of the package, bec
 
 The process of an owner app is the app launcher of the TV, which cannot start another library. Thus `unsigned` uses `/usr/share/dotnet.tizen/netcoreapp/corerun`.
 
+## Privileges
+
+`sshd.user` requests all 75 public privileges for native apps (`nix/public-privileges.nix`). The server itself needs only `internet`, `network.get` and `appmanager.launch`. The others are for development. The programs of a session have the uid, the groups and the Smack label of the package, and the TV checks these for each protected API. Thus a developer can try a public API from the shell and does not have to build and install a package with the correct privilege first.
+
+The list is the `core` privileges with the level `public` in `/usr/share/privilege-manager/.privilege.db` of the TV. The TV refuses to install a package with a public certificate that requests a partner or platform privilege, for example `systemsettings.admin`.
+
+A probe package with this list and a public certificate installed on the S90C with Tizen 7.0 on 2026-12-23. `cynara_check` in its process allowed 71 of the 75 privileges. It denied these four:
+
+- `http://tizen.org/privilege/systemsettings` has no entry in the table `PRIVILEGE_MAPPING` of the database.
+- `contentanalysis`, `microphone` and `voicecontrol` of `http://developer.samsung.com/privilege/` have entries only from API version 5 or 5.5, and the manifest has API version 4.
+
+They stay in the list, because they do not stop the installation and another firmware can grant them.
+
+`sshd.root` requests only `appmanager.launch`. Its service and its sessions run as root with the label `User` and the groups that loader sets, so the privileges of the manifest have no effect on them. The screen is an owner app and starts the service. Without `appmanager.launch`, a launch of another app in the same package gives -13 (measured with a second probe).
+
 ## The unsigned command
 
 `unsigned` is a bash function in the environment of each session (`BASH_FUNC_unsigned%%`). It starts the .NET host of the sshd process with `TizenForge.Loader.dll` of the package and the app library `libunsigned.so` (`csrc/unsigned.c`). That library calls `tizenforge_set_load_all`, so the loader runs every ELF program of its process tree in-process. Then it starts the command in a child process, waits for it and gives its exit status. See `docs/uep.md` in the `loader` repository for the reason why the kernel accepts the unsigned code.

@@ -51,6 +51,8 @@ The TV starts the service at boot in one of these cases:
 
 In all other cases, open the app after a restart of the TV.
 
+`SSH (User)` requests all public privileges of Tizen because this is useful for development. A session has the privileges of the package, so you can try the public APIs of the TV from the shell without a new package for each test. This also gives each paired device access to personal data and to the microphone through these APIs. [Privileges](docs/design.md#privileges) describes the exact list.
+
 A session of `SSH (User)` has these limits:
 
 - It cannot read the private files of other apps or change the system.
