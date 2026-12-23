@@ -244,7 +244,8 @@ impl Connection {
     /// While the TV shows a code, a new computer can also answer a question.
     fn reject(&self, user: &str) -> Auth {
         let mut methods = vec![MethodKind::PublicKey];
-        if self.can_pair(user) {
+        // Without a code on the TV, this method only tells the user what to do.
+        if user == self.state.user.name {
             methods.push(MethodKind::KeyboardInteractive);
         }
         Auth::Reject { proceed_with_methods: Some(MethodSet::from(&methods[..])), partial_success: false }
@@ -333,6 +334,9 @@ impl Drop for Connection {
 const LOGIN_BANNER: &str =
     "TizenForge SSH: the TV runs only signed programs. Use unsigned <command> to run your own program in the loader.\n";
 
+const ADD_A_COMPUTER: &str =
+    "The TV does not know this computer. Open the SSH app on the TV and select \"Add a computer\". Then connect again.";
+
 impl Handler for Connection {
     type Error = russh::Error;
 
@@ -380,11 +384,11 @@ impl Handler for Connection {
             return Ok(self.reject(user));
         }
         let result = match (self.question, answer) {
-            (_, None) if !self.can_pair(user) => Ok(self.reject(user)),
             (_, None) if self.offered.is_none() => {
                 let text = "This computer has no SSH key. Run ssh-keygen, and then connect again.";
                 Ok(self.ask(Question::None, text))
             }
+            (_, None) if !self.can_pair(user) => Ok(self.ask(Question::None, ADD_A_COMPUTER)),
             (_, None) => Ok(self.ask(Question::Code, "The TV does not know this computer yet.")),
             (Question::Code, Some(answer)) => self.check_code(user, &answer),
             (Question::Name, Some(answer)) => self.save(user, &answer),
@@ -841,6 +845,8 @@ pub(crate) mod tests {
 
         let (output, questions) = answer(&dir, addr, &options, "000000", "exit 7").await;
         assert_eq!((output.status.code(), questions.as_str()), (Some(255), ""), "without a code on the TV there is no question");
+        let text = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert_eq!(text.matches("Add a computer").count(), 1, "{text}");
 
         *state.pairing() = Some(Pairing::new(1, std::time::Instant::now()).unwrap());
         let wrong = if shown_code(&state) == "111111" { "222222" } else { "111111" };

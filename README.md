@@ -4,7 +4,7 @@
 
 Open a shell on your Samsung TV or copy files over SFTP. The TV shows which computers have access. You can disconnect one computer or turn SSH off with the remote.
 
-![The screen of SSH (User) shows a login command and three computers with access. The laptop is connected. Add a computer appears below the list.](docs/app.jpg)
+![The screen of SSH (User) has the button Add a computer above a list of three computers. The laptop is connected. The login command is on the left.](docs/app.jpg)
 
 *The screen shows example data.*
 
@@ -83,6 +83,8 @@ To pair a computer, follow these steps.
 3. Type a name for the computer. The TV saves the key of the computer, and the shell opens.
 
 ![The TV shows a six-digit code to enter on the computer.](docs/code.jpg)
+
+A new computer cannot connect before you select `Add a computer`. `ssh` then prints what to do on the TV.
 
 The next connection needs no code. The computer must have an SSH key, and `ssh-keygen` makes one. `ssh` can offer more than one key, and the TV saves the first one. It shows the fingerprint of this key before it asks for the name.
 

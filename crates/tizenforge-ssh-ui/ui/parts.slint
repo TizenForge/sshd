@@ -5,8 +5,30 @@ export struct Computer {
     // The word Connected, or the day of the last connection.
     note: string,
     connected: bool,
-    // The last row, which adds a computer.
-    add: bool,
+}
+
+// A plus and a text, on a row of the list or on a round button.
+export component AddButton inherits Rectangle {
+    in property <bool> focused;
+    in property <bool> round;
+    height: Theme.row;
+    border-radius: root.round ? self.height / 2 : Theme.radius;
+    background: root.focused ? Theme.focus-fill : root.round ? Theme.fill : transparent;
+    HorizontalLayout {
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 18px;
+        alignment: root.round ? center : start;
+        VerticalLayout {
+            alignment: center;
+            Plus { ink: root.focused ? Theme.ink : Theme.text; }
+        }
+        Label {
+            text: "Add a computer";
+            font-weight: 600;
+            color: root.focused ? Theme.ink : Theme.text;
+        }
+    }
 }
 
 export component ComputerRow inherits Rectangle {
@@ -19,10 +41,6 @@ export component ComputerRow inherits Rectangle {
         padding-left: 28px;
         padding-right: 28px;
         spacing: 18px;
-        if root.data.add: VerticalLayout {
-            alignment: center;
-            Plus { ink: root.focused ? Theme.ink : Theme.text; }
-        }
         Label {
             horizontal-stretch: 1;
             text: root.data.name;

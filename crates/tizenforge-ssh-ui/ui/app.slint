@@ -1,5 +1,5 @@
 import { Theme, Label, Line, Layer, Scrim, Button, SwitchButton, MenuRow, KeyHint, Spinner } from "@tizenforge";
-import { Computer, ComputerRow } from "parts.slint";
+import { Computer, ComputerRow, AddButton } from "parts.slint";
 export { Computer }
 
 // The command for the computer of the user.
@@ -41,6 +41,7 @@ export component AppWindow inherits Window {
     in property <bool> answered: true;
     in property <bool> switch-focused;
     in property <[Computer]> rows;
+    // 0 is the button that adds a computer, and the rows come after it.
     in property <int> index;
     // The first row on the screen.
     in property <int> top-row;
@@ -58,9 +59,10 @@ export component AppWindow inherits Window {
     callback key(string, bool);
 
     property <length> pitch: Theme.row-pitch;
-    property <length> list-top: max(228px, 584px - root.rows.length * root.pitch / 2);
+    property <length> add-top: max(168px, 444px - root.rows.length * root.pitch / 2);
+    property <length> list-top: root.add-top + 180px;
     // The top of the selected row on the screen.
-    property <length> row-y: root.list-top + (root.index - root.top-row) * root.pitch;
+    property <length> row-y: root.list-top + (root.index - 1 - root.top-row) * root.pitch;
 
     Layer {
         shown: !root.code-open;
@@ -71,62 +73,87 @@ export component AppWindow inherits Window {
             height: 48px;
             source: @image-url("ssh.svg");
         }
-        HorizontalLayout {
+        Label {
             x: Theme.margin + 68px;
             y: 56px;
             height: 56px;
-            alignment: start;
-            spacing: 24px;
-            Label {
-                text: root.with-root ? "SSH (Root)" : "SSH (User)";
-                font-size: Theme.title;
-                font-weight: 600;
-            }
-            Label {
-                text: root.with-root ? "Full control of the TV" : "Without root";
-                color: Theme.dim;
-            }
+            text: root.with-root ? "SSH (Root)" : "SSH (User)";
+            font-size: Theme.title;
+            font-weight: 600;
         }
         Layer {
             shown: root.on;
-            if root.login != "": Command {
-                x: Theme.margin;
-                // The distance to the text below stays the same for both sizes.
-                y: 546px - self.height;
-                login: root.login;
-                // A command with a port is longer, and the list starts at 1040px.
-                size: root.login.character-count > 22 ? 42px : 54px;
-                prompt: true;
+            Layer {
+                shown: root.rows.length == 0;
+                Line {
+                    width: 100%;
+                    baseline: 444px;
+                    horizontal-alignment: center;
+                    text: "Connect your first computer";
+                    font-size: Theme.title;
+                    font-weight: 600;
+                }
+                Line {
+                    width: 100%;
+                    baseline: 504px;
+                    horizontal-alignment: center;
+                    text: root.login != "" ? "Press OK to show the code and the command." : root.answered ? "The TV has no network." : "";
+                    font-size: Theme.body;
+                    color: Theme.soft;
+                }
+                AddButton {
+                    x: 760px;
+                    y: 556px;
+                    width: 400px;
+                    round: true;
+                    focused: !root.switch-focused;
+                }
             }
-            Line {
-                x: Theme.margin;
-                baseline: root.login != "" ? 582px : 545px;
-                text: root.login == "" ? (root.answered ? "The TV has no network." : "")
-                    : root.rows.length > 1 ? "Type this on your computer." : "First add a computer. Then type this on it.";
-                font-size: root.login != "" ? Theme.body : Theme.lead;
-                color: Theme.soft;
-            }
-            Label {
-                x: 1068px;
-                y: root.list-top - 48px;
-                height: 36px;
-                text: "Computers with access";
-                color: Theme.dim;
-            }
-            Rectangle {
-                x: 1040px;
-                y: root.list-top;
-                width: 784px;
-                height: 8 * root.pitch;
-                clip: true;
-                list := Rectangle {
-                    y: -root.top-row * root.pitch;
-                    height: root.rows.length * root.pitch;
-                    animate y { duration: Theme.scroll; easing: ease-out; }
-                    for row[i] in root.rows: ComputerRow {
-                        y: i * root.pitch;
-                        data: row;
-                        focused: i == root.index && !root.switch-focused;
+            Layer {
+                shown: root.rows.length > 0;
+                Line {
+                    x: Theme.margin;
+                    baseline: root.login != "" ? 492px : 545px;
+                    text: root.login != "" ? "Already added? Connect with" : root.answered ? "The TV has no network." : "";
+                    font-size: root.login != "" ? Theme.body : Theme.lead;
+                    color: root.login != "" ? Theme.dim : Theme.soft;
+                }
+                if root.login != "": Command {
+                    x: Theme.margin;
+                    y: 516px;
+                    login: root.login;
+                    // A command with a port is longer, and the list starts at 1040px.
+                    size: root.login.character-count > 22 ? 42px : 54px;
+                    prompt: true;
+                }
+                AddButton {
+                    x: 1040px;
+                    y: root.add-top;
+                    width: 784px;
+                    focused: root.index == 0 && !root.switch-focused;
+                }
+                Label {
+                    x: 1068px;
+                    y: root.list-top - 50px;
+                    height: 36px;
+                    text: "Added";
+                    color: Theme.dim;
+                }
+                Rectangle {
+                    x: 1040px;
+                    y: root.list-top;
+                    width: 784px;
+                    height: 7 * root.pitch;
+                    clip: true;
+                    list := Rectangle {
+                        y: -root.top-row * root.pitch;
+                        height: root.rows.length * root.pitch;
+                        animate y { duration: Theme.scroll; easing: ease-out; }
+                        for row[i] in root.rows: ComputerRow {
+                            y: i * root.pitch;
+                            data: row;
+                            focused: i + 1 == root.index && !root.switch-focused;
+                        }
                     }
                 }
             }

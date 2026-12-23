@@ -12,8 +12,8 @@ use tizenforge_system::UiSound;
 pub const STEP: Duration = Duration::from_millis(250);
 /// The service removes the code 7 s after the last request.
 const REPEAT: Duration = Duration::from_secs(2);
-/// The rows on the screen.
-const VIEW: usize = 8;
+/// The computers on the screen.
+const VIEW: usize = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -65,8 +65,9 @@ pub struct Screen {
     switch: bool,
     /// The choice of the user, until the service has done it.
     on: Option<bool>,
+    /// 0 adds a computer, and the computers come after it.
     index: usize,
-    /// The fingerprint of the selected row, so that the selection survives a change of the list. Empty for the last row.
+    /// The fingerprint of the selected row, so that the selection survives a change of the list. Empty for the first row.
     selected: String,
     top: usize,
     rows: Rc<VecModel<Computer>>,
@@ -75,8 +76,8 @@ pub struct Screen {
 impl Screen {
     pub fn new(ui: AppWindow, folder: PathBuf) -> Screen {
         let link = Link::new(&folder, Instant::now());
-        let selected = link.status.keys.first().map(|key| key.fingerprint.clone()).unwrap_or_default();
-        let mut screen = Screen { ui, link, view: View::Main, switch: false, on: None, index: 0, selected, top: 0, rows: Rc::default() };
+        let mut screen =
+            Screen { ui, link, view: View::Main, switch: false, on: None, index: 0, selected: String::new(), top: 0, rows: Rc::default() };
         screen.ui.set_rows(ModelRc::from(screen.rows.clone()));
         screen.arrange();
         screen.show();
@@ -130,12 +131,17 @@ impl Screen {
         &self.link.status.keys
     }
 
+    /// The selected computer.
+    fn computer(&self) -> Option<&Entry> {
+        self.keys().get(self.index.checked_sub(1)?)
+    }
+
     /// Finds the selected row again after a change of the list.
     fn arrange(&mut self) {
         let known = self.keys().iter().position(|key| key.fingerprint == self.selected);
         let index = match known {
-            Some(index) => index,
-            None if self.selected.is_empty() => self.keys().len(),
+            Some(index) => index + 1,
+            None if self.selected.is_empty() => 0,
             None => self.index,
         };
         self.select(index);
@@ -148,9 +154,9 @@ impl Screen {
 
     fn select(&mut self, index: usize) {
         self.index = index.min(self.keys().len());
-        self.selected = self.keys().get(self.index).map(|key| key.fingerprint.clone()).unwrap_or_default();
-        let count = self.keys().len() + 1;
-        self.top = self.top.min(self.index).max((self.index + 1).saturating_sub(VIEW)).min(count.saturating_sub(VIEW));
+        self.selected = self.computer().map(|key| key.fingerprint.clone()).unwrap_or_default();
+        let count = self.keys().len();
+        self.top = self.top.min(self.index.saturating_sub(1)).max(self.index.saturating_sub(VIEW)).min(count.saturating_sub(VIEW));
     }
 
     pub fn key(&mut self, key: Key, repeat: bool) {
@@ -201,7 +207,7 @@ impl Screen {
                 self.switch = false;
                 self.send(if on { Action::On } else { Action::Off });
             }
-            View::Main => match self.keys().get(self.index) {
+            View::Main => match self.computer() {
                 Some(key) => {
                     let first = if key.connected { Item::Disconnect } else { Item::Cancel };
                     self.view = View::Menu { key: key.fingerprint.clone(), items: [first, Item::Remove], index: 0 };
@@ -251,17 +257,15 @@ impl Screen {
         ui.set_answered(self.link.answered());
         ui.set_switch_focused(self.switch);
         let now = day::now();
-        let mut rows: Vec<Computer> = self
+        let rows: Vec<Computer> = self
             .keys()
             .iter()
             .map(|key| Computer {
                 name: key.name.as_str().into(),
                 note: if key.connected { "Connected".into() } else { day::name(key.last, now).into() },
                 connected: key.connected,
-                add: false,
             })
             .collect();
-        rows.push(Computer { name: "Add a computer".into(), add: true, ..Default::default() });
         // A row that stays keeps its element, and only its focus moves.
         for (i, row) in rows.iter().enumerate() {
             match self.rows.row_data(i) {
