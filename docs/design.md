@@ -1,6 +1,6 @@
 # How TizenForge SSH works
 
-This page describes the server, the app on the TV, the root context of the service and the tool packages. The [README](../README.md) describes the installation and the use.
+This page describes the server, the app on the TV, the two packages and the tool packages. The [README](../README.md) describes the installation and the use.
 
 ## Server
 
@@ -10,7 +10,7 @@ The server supports pseudo-terminals, window size changes and SFTP, but no port 
 
 ## The app and the service
 
-The package has a service app and an owner app with the screen. Only the service listens, changes the keys and ends connections. The two apps exchange small files in the data folder. A new file always replaces the old one, and only the owner app and root can read it.
+Each package has a service app, `<package>.service`, and an owner app with the screen, `<package>.ui`. Only the service listens, changes the keys and ends connections. The two apps exchange small files in the data folder. A new file always replaces the old one, and only the owner app and root can read it.
 
 | File | Writer | Content |
 | --- | --- | --- |
@@ -30,15 +30,15 @@ A code is random, works one time and ends after five minutes. The app repeats it
 
 `preview/run <out folder> [scene name...]` renders the scenes of `preview/scenes.txt` on the desktop, with a small service in the place of the real one.
 
-## Root and the shell
+## The two packages
 
-The manifest requests the `root` context. The .NET host of loader gets root through `libtfroot.so` and starts the app library in a new process. If this fails, the app does not listen on port 22.
+`package { root = true; }` in `flake.nix` makes `<prefix>.sshd.root`, and without the argument it makes `<prefix>.sshd.user`. Both have the same two libraries. The ID selects the variant at run time (`without_root` in `tizenforge-ssh-core`), so the code has no build option for it. The packages share no files, so a computer in the list of one package has no access to the other one.
+
+`sshd.root` requests the `root` context in its manifest. The .NET host of loader gets root through `libtfroot.so` and starts the app library in a new process. If this fails, the app does not listen on port 22. `sshd.user` does not request root. It keeps the `owner` context and listens on port 2222.
 
 The shell of a session starts with a real `execve`, so it and the programs of the TV run natively, with a new process image. A shell in the loader would share the state of the sshd process: for example, `app_launcher` waited for ever on an `eventfd` of GLib that the session had closed.
 
 ## The package without root
-
-`package { root = false; }` in `flake.nix` makes the package `<prefix>.sshd.user` from the same two libraries. The ID selects the variant at run time (`without_root` in `tizenforge-ssh-core`), so the code has no build option for it. The service then keeps the `owner` context and listens on port 2222.
 
 A probe app measured the `owner` context on the S90C with Tizen 7.0 on 2026-12-22. The process has uid 5001, no capabilities and the Smack label `User::Pkg::<package>`.
 
@@ -51,7 +51,9 @@ A probe app measured the `owner` context on the S90C with Tizen 7.0 on 2026-12-2
 | read `res/app` of another package | `Permission denied` |
 | write into its own `res/app` or into `/home/owner` | `Permission denied` |
 
-Thus the shells are native, as with root. The two packages use the same tool packages. The installer turns off autostart, and only root can turn it on. The screen therefore starts the service with the privilege `appmanager.launch`, and starts it again when it does not answer for 5 s.
+Thus the shells are native, as with root.
+
+The TV installer turns off autostart, and only root can turn it on. The screen therefore starts the service with the privilege `appmanager.launch`, and starts it again when it does not answer for 5 s. Startup of TizenForge System also starts it, because the manifest has the `on-boot` key.
 
 The home folder of the sessions is `home` in the data folder of the package, because an app cannot write into `/home/owner`.
 
@@ -83,7 +85,7 @@ A program that sends its stderr to a file or to `/dev/null` gives no hint, becau
 
 ## Tool packages
 
-A tool package has the ID `<ID of sshd>.tools.<name>`, and its commands are in `shared/res/app/bin`, because an app without root can read only `shared` of another package. At the start of each session, sshd finds these packages next to its own package and adds their `bin` folders and its own to `PATH`, before the folders of the TV. Each command of these folders also gets a bash function that calls `unsigned`, so the command works without the prefix. A new package works in the next session. Install only tool packages that you trust, because the sessions run as root.
+A tool package has the ID `<prefix>.sshd.tools.<name>`, and its commands are in `shared/res/app/bin`, because an app without root can read only `shared` of another package. At the start of each session, sshd finds these packages next to its own package and adds their `bin` folders and its own to `PATH`, before the folders of the TV. Each command of these folders also gets a bash function that calls `unsigned`, so the command works without the prefix. A new package works in the next session. Install only tool packages that you trust, because the sessions of `sshd.root` run as root.
 
 To add a tool, add an entry to `tools` in `flake.nix`. The program must be a position-independent executable without static TLS. Each package also has a hidden service app that does nothing (`csrc/tool.c`), because `tizenforge` and the TV installer need an app in a package.
 

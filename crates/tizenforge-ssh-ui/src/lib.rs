@@ -48,24 +48,23 @@ fn key(text: &str) -> Option<Key> {
     .find_map(|(k, key)| (char::from(k) == c).then_some(key))
 }
 
-/// The TV starts no service at boot without root, so the screen starts it. The service has the ID of the package.
+/// The TV starts no service at boot without root, so the screen starts it.
 fn start_service(app: &Application) {
-    if let Err(error) = AppControl::new(app.package_id()).send_launch_request_async(app) {
+    if let Err(error) = AppControl::new(tizenforge_ssh_core::service(app.package_id())).send_launch_request_async(app) {
         log::error!("ssh: cannot start the service: {error}");
     }
 }
 
 fn main(app: &Application) -> Result<(), Box<dyn Error>> {
     let without_root = tizenforge_ssh_core::without_root(app.package_id());
-    if without_root {
-        start_service(app);
-    }
+    start_service(app);
     let directories = app.directory_info();
     let fonts = FONTS.map(|name| directories.resource.join("fonts").join(name).display().to_string());
     // SAFETY: no other thread of this process reads or writes the environment yet.
     unsafe { std::env::set_var("SLINT_FONT_PATH", fonts.join(":")) };
     tizenforge_slint::init(app)?;
     let ui = AppWindow::new()?;
+    ui.set_with_root(!without_root);
     ui.on_key(|text, repeat| {
         if let Some(key) = key(&text) {
             with(|screen| screen.key(key, repeat));
@@ -80,16 +79,14 @@ fn main(app: &Application) -> Result<(), Box<dyn Error>> {
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, screen::STEP, || with(Screen::tick));
     let starter = Timer::default();
-    if without_root {
-        let app = app.clone();
-        starter.start(TimerMode::Repeated, START, move || {
-            with(|screen| {
-                if !screen.answered() {
-                    start_service(&app);
-                }
-            });
+    let service = app.clone();
+    starter.start(TimerMode::Repeated, START, move || {
+        with(|screen| {
+            if !screen.answered() {
+                start_service(&service);
+            }
         });
-    }
+    });
     ui.run()?;
     SCREEN.set(None);
     Ok(())

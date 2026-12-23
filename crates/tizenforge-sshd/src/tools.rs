@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 /// The commands of a package. An app without root can read only `shared` of another package.
 const BIN: &str = "shared/res/app/bin";
 
-/// The commands of the sshd package and of the optional packages `<package>.tools.<name>`. The package without root uses
-/// the tools of the package with root.
+/// The commands of the sshd package and of the optional packages `<prefix>.sshd.tools.<name>`. The packages `sshd.user` and
+/// `sshd.root` use the same tools.
 pub struct ToolPackages {
     packages: PathBuf,
     package: String,
@@ -20,7 +20,7 @@ impl ToolPackages {
         ToolPackages {
             packages: packages.to_path_buf(),
             package: package.to_string(),
-            prefix: format!("{}.tools.", package.strip_suffix(".user").unwrap_or(package)),
+            prefix: format!("{}.tools.", package.rsplit_once('.').map_or(package, |(base, _)| base)),
         }
     }
 
@@ -160,7 +160,7 @@ mod tests {
     fn only_tool_packages_with_commands_are_found() {
         let root = std::env::temp_dir().join(format!("sshd-test-tools-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        for package in ["org.example.sshd", "org.example.sshd.tools.b", "org.example.sshd.tools.a", "org.example.other"] {
+        for package in ["org.example.sshd.root", "org.example.sshd.tools.b", "org.example.sshd.tools.a", "org.example.other"] {
             let bin = root.join(package).join(BIN);
             fs::create_dir_all(&bin).unwrap();
             fs::write(bin.join("command"), "").unwrap();
@@ -168,8 +168,8 @@ mod tests {
         }
         fs::create_dir_all(root.join("org.example.sshd.tools.empty")).unwrap();
 
-        let folders = ToolPackages::new(&root, "org.example.sshd").bin_folders();
-        let [own, a, b] = ["", ".tools.a", ".tools.b"].map(|name| root.join(format!("org.example.sshd{name}")).join(BIN));
+        let folders = ToolPackages::new(&root, "org.example.sshd.root").bin_folders();
+        let [own, a, b] = [".root", ".tools.a", ".tools.b"].map(|name| root.join(format!("org.example.sshd{name}")).join(BIN));
         assert_eq!(folders, [&own, &a, &b].map(PathBuf::from));
         assert_eq!(ToolPackages::new(&root, "org.example.sshd.user").bin_folders(), [a, b]);
         let mode = |package: &str| fs::metadata(root.join(package).join(BIN).join("command")).unwrap().permissions().mode() & 0o777;

@@ -34,6 +34,7 @@ export component AppWindow inherits Window {
     background: Theme.back;
     forward-focus: keys;
 
+    in property <bool> with-root;
     in property <bool> on;
     in property <string> login;
     in property <string> problem;
@@ -57,24 +58,41 @@ export component AppWindow inherits Window {
     callback key(string, bool);
 
     property <length> pitch: Theme.row-pitch;
-    property <length> list-top: max(168px, 584px - root.rows.length * root.pitch / 2);
+    property <length> list-top: max(228px, 584px - root.rows.length * root.pitch / 2);
     // The top of the selected row on the screen.
     property <length> row-y: root.list-top + (root.index - root.top-row) * root.pitch;
 
     Layer {
         shown: !root.code-open;
-        Line {
+        Image {
             x: Theme.margin;
-            baseline: 98px;
-            text: "SSH";
-            font-size: Theme.title;
-            font-weight: 600;
+            y: 60px;
+            width: 48px;
+            height: 48px;
+            source: @image-url("ssh.svg");
+        }
+        HorizontalLayout {
+            x: Theme.margin + 68px;
+            y: 56px;
+            height: 56px;
+            alignment: start;
+            spacing: 24px;
+            Label {
+                text: root.with-root ? "SSH (Root)" : "SSH (User)";
+                font-size: Theme.title;
+                font-weight: 600;
+            }
+            Label {
+                text: root.with-root ? "Full control of the TV" : "Without root";
+                color: Theme.dim;
+            }
         }
         Layer {
             shown: root.on;
             if root.login != "": Command {
                 x: Theme.margin;
-                y: 470px;
+                // The distance to the text below stays the same for both sizes.
+                y: 546px - self.height;
                 login: root.login;
                 // A command with a port is longer, and the list starts at 1040px.
                 size: root.login.character-count > 22 ? 42px : 54px;
@@ -88,11 +106,18 @@ export component AppWindow inherits Window {
                 font-size: root.login != "" ? Theme.body : Theme.lead;
                 color: Theme.soft;
             }
+            Label {
+                x: 1068px;
+                y: root.list-top - 48px;
+                height: 36px;
+                text: "Computers with access";
+                color: Theme.dim;
+            }
             Rectangle {
                 x: 1040px;
                 y: root.list-top;
                 width: 784px;
-                height: 9 * root.pitch;
+                height: 8 * root.pitch;
                 clip: true;
                 list := Rectangle {
                     y: -root.top-row * root.pitch;

@@ -61,10 +61,11 @@ impl Service {
                     (0..9).for_each(|i| add(&format!("m{i}"), &format!("computer {i}"), i == 6, day::now() - i * 40 * day));
                 }
                 ("on", value) => service.status.on = value == "1",
-                ("login", "") => service.status.login = "root@192.0.2.20".into(),
+                ("login", "") => service.status.login = "-p 2222 owner@192.0.2.20".into(),
                 ("login", value) => service.status.login = value.into(),
                 ("error", value) => service.status.error = value.into(),
                 ("pairing", value) => service.pairing = value.into(),
+                ("root", _) => service.status.login = "root@192.0.2.20".into(),
                 ("silent", _) => service.silent = true,
                 _ => panic!("the setting {line} is unknown"),
             }
@@ -104,6 +105,7 @@ impl Shown {
         let folder = out.join(".data").join(&scene.name);
         let service = Service::start(scene, folder.clone());
         let ui = AppWindow::new().unwrap();
+        ui.set_with_root(scene.settings.iter().any(|line| line == "root"));
         let screen = Screen::new(ui.clone_strong(), folder);
         ui.show().unwrap();
         Shown { ui, screen, service }

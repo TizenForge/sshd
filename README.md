@@ -4,64 +4,82 @@
 
 Open a shell on your Samsung TV or copy files over SFTP. The TV shows which computers have access. You can disconnect one computer or turn SSH off with the remote.
 
-![The SSH screen shows an example login command and three computers. The laptop is connected. Add a computer appears below the list.](docs/app.jpg)
+![The screen of SSH (User) shows a login command and three computers with access. The laptop is connected. Add a computer appears below the list.](docs/app.jpg)
 
 *The screen shows example data.*
 
+## Two packages
+
+Most people need only one of the two packages.
+
+| | `SSH (User)` | `SSH (Root)` |
+| --- | --- | --- |
+| Command on your computer | `ssh -p 2222 owner@<TV address>` | `ssh root@<TV address>` |
+| Rights of a session | a TV app, no root | full control of the TV |
+| Needs root on the TV | no | yes |
+| Package | `io.github.tizenforge.sshd.user` | `io.github.tizenforge.sshd.root` |
+
+You can install both. Each one has its own keys and its own list of computers. Both have a full terminal, SFTP, `unsigned` and `timeout`, and they share the optional packages `python3` and `strace`.
+
+The service opens its port on your network. Only turn it on in a network that you trust. Samsung Home stays in place.
+
 ## Install
 
-**Every SSH session of this package has root access.** The [package without root](#install-without-root) is an alternative. The service opens port 22 on your network. Only enable it on a network you trust. Samsung Home stays in place.
+Use a Linux PC with the [TizenForge CLI](https://github.com/TizenForge/tizenforge#getting-started) and Developer Mode on the TV.
 
-Use a Linux PC with the [TizenForge CLI](https://github.com/TizenForge/tizenforge#getting-started). Test root first. If the root check fails, stop before installation.
-
-```sh
-tizenforge check --root
-tizenforge install ssh
-```
-
-On a new install, the CLI asks once. **y** permits root and enables autostart. **n** cancels the installation. Without a terminal, the CLI prints the alternatives and stops. A package installed without autostart does not give you a running SSH service.
-
-The current setup flow does not copy your SSH keys automatically. Use **Add a computer** on the TV. If you also want Python and strace, the [full setup](https://github.com/TizenForge/tizenforge/blob/main/docs/setup.md) offers both.
-
-## Install without root
-
-A second package, `io.github.tizenforge.sshd.user`, needs only Developer Mode. It listens on port 2222, and its shells run as the user `owner`. It has a full terminal, SFTP, `unsigned`, `timeout` and the optional packages `python3` and `strace`. Build it and install it from your PC:
+`SSH (User)` needs no root:
 
 ```sh
 nix build .#user
-tizenforge install result/io.github.tizenforge.sshd.user.tpk
+tizenforge install --no-autostart result/io.github.tizenforge.sshd.user.tpk
 ```
 
-1. Open the app `SSH without root` on the TV. It starts the service.
-2. Select `Add a computer`. The TV shows a code.
-3. Run `ssh -p 2222 owner@<TV address>` on your PC and enter the code.
+`SSH (Root)` needs root. Test it first. If the root check fails, stop before the installation.
 
-The package has these limits:
+```sh
+tizenforge check --root
+nix build .#root
+tizenforge install --root --autostart result/io.github.tizenforge.sshd.root.tpk
+```
 
-- The TV does not start the service at boot. Open the app again after a restart of the TV.
-- A session has the rights of a TV app. It cannot read the private files of other apps or change the system.
-- The home folder is `/home/owner/apps_rw/io.github.tizenforge.sshd.user/data/home`. The removal of the package deletes it.
+Then open the app on the TV and [add your computer](#the-app-on-the-tv). The app also starts the service when it does not run.
+
+The TV starts the service at boot in one of these cases:
+
+- The installation used `--root --autostart`. Only root can turn on the autostart of the TV.
+- [Startup](https://github.com/TizenForge/system/blob/main/docs/startup.md) of TizenForge System is the Home app of the TV.
+
+In all other cases, open the app after a restart of the TV.
+
+A session of `SSH (User)` has these limits:
+
+- It cannot read the private files of other apps or change the system.
+- Its home folder is `/home/owner/apps_rw/io.github.tizenforge.sshd.user/data/home`. The removal of the package deletes it.
 - `strace -p` cannot trace other apps or the services of the TV.
-- `tizenforge ssh` connects to port 22, so use `ssh -p 2222`.
 
-You can install both packages. Each one has its own keys and its own list of computers. To remove this package, run `tizenforge uninstall io.github.tizenforge.sshd.user`.
+`SSH (User)` is not a protection against a computer in its list. A program on the TV can get root in the same way as `SSH (Root)`, so only add computers that you trust.
+
+### Update from version 0.1.0
+
+Version 0.1.0 is the package `io.github.tizenforge.sshd`, with root on port 22. It is not updated, and it uses the same port as `SSH (Root)`. Remove it with `tizenforge uninstall io.github.tizenforge.sshd`, install one of the new packages, and add your computers again. Also install `python3` and `strace` again.
 
 ## Remove SSH
 
-Switch SSH off to close port 22 and keep the saved computers. To delete the service and its list of computers, run this command from the PC. Removal needs no root.
+Turn SSH off in the app to close its port and keep the saved computers. To delete the service and its list of computers, run one of these commands from the PC. The removal needs no root.
 
 ```sh
-tizenforge uninstall ssh
+tizenforge uninstall io.github.tizenforge.sshd.user
+tizenforge uninstall io.github.tizenforge.sshd.root
 ```
 
 ## The app on the TV
 
-The app `SSH` shows the command for your computer and the list of the computers that can connect. Each computer has its name and the day of its last connection.
+The app shows the command for your computer and the list of the computers that can connect. Each computer has its name and the day of its last connection.
 
 To pair a computer, follow these steps.
 
 1. Select `Add a computer`. The TV shows a code with six digits.
-2. Run `tizenforge ssh` on your PC and enter the code.
+2. Run the command from the screen on your PC and enter the code.
 3. Type a name for the computer. The TV saves the key of the computer, and the shell opens.
 
 ![The TV shows a six-digit code to enter on the computer.](docs/code.jpg)
@@ -72,7 +90,7 @@ The code works one time and for five minutes, and only while the app shows it. A
 
 Press OK on a computer to end its connections with `Disconnect`, or to delete its key with `Remove`. `Remove` also ends its connections.
 
-The switch at the top closes port 22 and ends all connections. The TV keeps the keys, and SSH stays off after a restart of the TV until you select `Turn on`.
+The switch at the top closes the port and ends all connections. The TV keeps the keys, and SSH stays off after a restart of the TV until you select `Turn on`.
 
 ## Tools
 
@@ -81,17 +99,18 @@ The switch at the top closes port 22 and ends all connections. The TV keeps the 
 `python3` is CPython 3.14 with its standard library, without `tkinter`, `idlelib`, `turtle` and the tests.
 
 ```sh
-ssh root@<TV address> python3 - < script.py
-ssh root@<TV address> python3 /opt/usr/home/owner/script.py
+ssh -p 2222 owner@<TV address> python3 - < script.py
+scp -P 2222 script.py owner@<TV address>:
+ssh -p 2222 owner@<TV address> python3 script.py
 ```
 
 The TV refuses to start an unsigned script through its `#!` line. Give the script to `python3`, or use `unsigned ./script.py`. For the same reason, use `python3 -m pip` or `unsigned pip`, and not `pip`.
 
-An update of the package can remove the modules that `pip` installs into it. A virtual environment in the data folder of sshd keeps them:
+An update of the package can remove the modules that `pip` installs into it. A virtual environment in the home folder keeps them:
 
 ```sh
-python3 -m venv /home/owner/apps_rw/io.github.tizenforge.sshd/data/venv
-unsigned /home/owner/apps_rw/io.github.tizenforge.sshd/data/venv/bin/python -m pip install <module>
+python3 -m venv ~/venv
+unsigned ~/venv/bin/python -m pip install <module>
 ```
 
 `pip` can install pure Python wheels, and wheels for 32-bit ARM with the soft-float ABI. The TV has no C compiler to build other modules.
@@ -119,22 +138,20 @@ In the loader, a script starts through its `#!` line, so `unsigned ./script.py` 
 
 ## How it works
 
-[How TizenForge SSH works](docs/design.md) describes the SSH server, the root context of the service and the tool packages. It also describes how to add a tool package.
+[How TizenForge SSH works](docs/design.md) describes the SSH server, the two packages and the tool packages. It also describes how to add a tool package.
 
 ## Build
 
-Use the CLI installer to start the service at boot. The TV installer alone ignores the startup flags. The two tools are optional.
+Install the two tools only if you need them.
 
 ```sh
-nix build
-tizenforge install --root --autostart result/io.github.tizenforge.sshd.tpk
 nix build .#python3
 tizenforge install result/io.github.tizenforge.sshd.tools.python3.tpk
 nix build .#strace
 tizenforge install result/io.github.tizenforge.sshd.tools.strace.tpk
 ```
 
-`nix build` makes the package. To build a change with cargo and start it on the TV, run `tizenforge run --root . --dev`. This uses the `loader` and `platform` folders beside this one. A site with its own package IDs uses `sshd.lib.package { prefix = "org.example"; }`, with `root = false` for the package without root, and `sshd.lib.tools { prefix = "org.example"; }` in its flake.
+`nix build` makes `SSH (User)`, and `nix build .#root` makes `SSH (Root)`. To build a change with cargo and start it on the TV, run `tizenforge run --root . --dev`. This uses the `loader` and `platform` folders beside this one. A site with its own package IDs uses `sshd.lib.package { prefix = "org.example"; }`, with `root = true` for `SSH (Root)`, and `sshd.lib.tools { prefix = "org.example"; }` in its flake.
 
 > Most of the code and the documentation in this repository were written with AI tools.
 

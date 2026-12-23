@@ -13,7 +13,7 @@ pub const STEP: Duration = Duration::from_millis(250);
 /// The service removes the code 7 s after the last request.
 const REPEAT: Duration = Duration::from_secs(2);
 /// The rows on the screen.
-const VIEW: usize = 9;
+const VIEW: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {

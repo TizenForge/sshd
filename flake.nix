@@ -195,33 +195,35 @@
       package =
         {
           prefix,
-          # Without root, sshd listens on port 2222 and the shells run as the user of the apps.
-          root ? true,
+          # With root, sshd listens on port 22 and the shells run as root. Without it, the port is 2222 and the shells run as
+          # the user of the apps.
+          root ? false,
         }:
         let
-          # tizenforge-ssh-core finds the variant without root by this ID.
-          id = if root then "sshd" else "sshd.user";
+          # tizenforge-ssh-core finds the variant by this ID.
+          id = if root then "sshd.root" else "sshd.user";
+          name = if root then "SSH (Root)" else "SSH (User)";
           ui = loader.lib.nativeApp {
             workspace = ./.;
             package = "tizenforge-ssh-ui";
             inherit platform;
-            name = "SSH";
-            inherit id prefix;
+            inherit id name prefix;
           };
         in
         loader.lib.nativeApp {
           workspace = ./.;
           package = "tizenforge-sshd";
           inherit platform;
-          name = if root then "SSH Service" else "SSH Service without root";
+          appId = "${prefix}.${id}.service";
           # The launcher finds the banner beside the square icon.
           icon = ./icon.png;
           service = true;
-          # Only root can turn on the autostart, so the screen starts the service without root.
-          onBoot = root;
-          autoRestart = root;
+          # Only root can turn on the autostart of the TV. Startup of TizenForge System also starts the service without it.
+          onBoot = true;
+          autoRestart = true;
           context = if root then "root" else "owner";
-          privileges = pkgs.lib.optionals (!root) [ "internet" "network.get" "appmanager.launch" ];
+          # The screen starts the service.
+          privileges = [ "internet" "network.get" "appmanager.launch" ];
           repository = "https://github.com/TizenForge/sshd";
           # The tests connect with the OpenSSH client, scp and sftp.
           testInputs = [ pkgs.openssh ];
@@ -254,31 +256,31 @@
           extraApps = [
             {
               appId = "${prefix}.${id}.ui";
-              name = if root then "SSH" else "SSH without root";
+              inherit name;
               icon = "${id}.png";
               library = "${ui.native}/libtizenforge_ssh_ui.so";
               metadata."http://samsung.com/tv/metadata/use.network" = "false";
             }
           ];
-          inherit id prefix;
+          inherit id name prefix;
         };
       prefix = "io.github.tizenforge";
-      app = package { inherit prefix; };
-      user = package {
+      user = package { inherit prefix; };
+      root = package {
         inherit prefix;
-        root = false;
+        root = true;
       };
     in
     {
       lib = { inherit package tools; };
       packages.x86_64-linux = {
-        default = app;
-        inherit (app) debug;
-        inherit user;
+        default = user;
+        inherit (user) debug;
+        inherit user root;
       }
       // tools { inherit prefix; };
-      checks.x86_64-linux = app.checks // { inherit user; } // tools { inherit prefix; };
-      apps.x86_64-linux = app.apps;
+      checks.x86_64-linux = user.checks // { inherit user root; } // tools { inherit prefix; };
+      apps.x86_64-linux = user.apps;
       devShells.x86_64-linux.default = loader.devShells.x86_64-linux.default;
       formatter.x86_64-linux = loader.formatter.x86_64-linux;
     };

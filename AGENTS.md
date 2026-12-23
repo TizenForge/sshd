@@ -1,4 +1,4 @@
-sshd is a workspace on the crates of `platform`: `tizenforge-sshd` is the service app, `tizenforge-ssh-ui` is the app with the screen, and `tizenforge-ssh-core` has the files between them. The `lib.nativeApp` function of `loader` packages it, and loader gives it the `root` context. The package `.#user` has the same libraries without root, on port 2222. [README.md](README.md) describes the package and the keys.
+sshd is a workspace on the crates of `platform`: `tizenforge-sshd` is the service app, `tizenforge-ssh-ui` is the app with the screen, and `tizenforge-ssh-core` has the files between them. The `lib.nativeApp` function of `loader` packages them two times: `.#user` works without root on port 2222, and loader gives `.#root` the `root` context for port 22. [README.md](README.md) describes the package and the keys.
 
 While you change code, use the dev shell of loader. Run `nix flake check` before a commit:
 

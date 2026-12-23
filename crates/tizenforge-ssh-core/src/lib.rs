@@ -3,9 +3,14 @@ pub mod files;
 pub mod request;
 pub mod status;
 
-/// If this is the package that works without root. flake.nix gives it this ID.
+/// If this is the package `sshd.user`, which works without root, and not `sshd.root`.
 pub fn without_root(package: &str) -> bool {
     package.ends_with(".sshd.user")
+}
+
+/// The app ID of the service in a package.
+pub fn service(package: &str) -> String {
+    format!("{package}.service")
 }
 
 /// The arguments of `ssh` for a login.
@@ -26,6 +31,6 @@ mod tests {
     #[test]
     fn the_package_id_selects_the_variant() {
         assert!(without_root("org.example.sshd.user"));
-        assert!(!without_root("org.example.sshd") && !without_root("org.example.sshd.tools.user"));
+        assert!(!without_root("org.example.sshd.root") && !without_root("org.example.sshd.tools.user"));
     }
 }
