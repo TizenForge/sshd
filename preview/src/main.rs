@@ -32,7 +32,7 @@ struct Scene {
 }
 
 /// Obeys the requests of the screen as the real service does.
-struct Service {
+struct FakeService {
     folder: PathBuf,
     status: Status,
     /// The state of a new pairing in the form of the status file.
@@ -40,11 +40,11 @@ struct Service {
     silent: bool,
 }
 
-impl Service {
-    fn start(scene: &Scene, folder: PathBuf) -> Service {
+impl FakeService {
+    fn start(scene: &Scene, folder: PathBuf) -> FakeService {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        let mut service = Service { folder, status: Status::default(), pairing: String::new(), silent: false };
+        let mut service = FakeService { folder, status: Status::default(), pairing: String::new(), silent: false };
         let day = 24 * 3600;
         let mut add = |key: &str, name: &str, connected, last| {
             service.status.keys.push(Entry { fingerprint: format!("SHA256:{key}"), connected, last, name: name.into() });
@@ -89,6 +89,7 @@ impl Service {
             Action::Remove(id) => self.status.keys.retain(|key| key.fingerprint != id),
             Action::Pair(session) => self.status.pairing = Status::parse(&format!("pairing {session} {}", self.pairing)).pairing,
             Action::StopPairing => self.status.pairing = None,
+            Action::Check => {}
         }
         self.write();
     }
@@ -97,13 +98,13 @@ impl Service {
 struct Shown {
     ui: AppWindow,
     screen: Screen,
-    service: Service,
+    service: FakeService,
 }
 
 impl Shown {
     fn start(scene: &Scene, out: &Path) -> Shown {
         let folder = out.join(".data").join(&scene.name);
-        let service = Service::start(scene, folder.clone());
+        let service = FakeService::start(scene, folder.clone());
         let ui = AppWindow::new().unwrap();
         ui.set_with_root(scene.settings.iter().any(|line| line == "root"));
         let screen = Screen::new(ui.clone_strong(), folder);

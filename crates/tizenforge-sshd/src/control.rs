@@ -100,6 +100,8 @@ impl Control {
 
     fn obey(&mut self, action: Action, now: Instant) {
         let result = match action {
+            // The error of an earlier request stays on the screen.
+            Action::Check => return,
             Action::On => self.switch(true, now),
             Action::Off => self.switch(false, now),
             Action::Disconnect(key) => {
@@ -323,6 +325,14 @@ mod tests {
         assert_eq!(fixture.ask(Action::Pair(1)).pairing.unwrap(), first);
         assert_eq!(fixture.ask(Action::Pair(2)).pairing.unwrap().session, 2);
         assert_eq!(fixture.ask(Action::StopPairing).pairing, None);
+    }
+
+    #[test]
+    fn a_check_keeps_the_error() {
+        let mut fixture = Fixture::new("control-check");
+        fixture.status();
+        fixture.control.error = "Cannot save the change".into();
+        assert_eq!(fixture.ask(Action::Check).error, "Cannot save the change");
     }
 
     #[test]

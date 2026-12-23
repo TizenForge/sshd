@@ -18,6 +18,8 @@ pub enum Action {
     /// Shows a code. The screen repeats this request while it is open, and the code ends without it.
     Pair(u64),
     StopPairing,
+    /// Changes nothing. The answer shows that the service runs.
+    Check,
 }
 
 impl Request {
@@ -30,6 +32,7 @@ impl Request {
             Action::Remove(key) => format!("{id} remove {key}"),
             Action::Pair(session) => format!("{id} pair {session}"),
             Action::StopPairing => format!("{id} stop-pairing"),
+            Action::Check => format!("{id} check"),
         }
     }
 
@@ -43,6 +46,7 @@ impl Request {
             ["remove", key] => Action::Remove(key.to_string()),
             ["pair", session] => Action::Pair(session.parse().ok()?),
             ["stop-pairing"] => Action::StopPairing,
+            ["check"] => Action::Check,
             _ => return None,
         };
         Some(Request { id: id.parse().ok()?, action })
@@ -56,8 +60,15 @@ mod tests {
     #[test]
     fn a_request_round_trips() {
         let key = "SHA256:abc/+".to_string();
-        for action in [Action::On, Action::Off, Action::Disconnect(key.clone()), Action::Remove(key), Action::Pair(7), Action::StopPairing]
-        {
+        for action in [
+            Action::On,
+            Action::Off,
+            Action::Disconnect(key.clone()),
+            Action::Remove(key),
+            Action::Pair(7),
+            Action::StopPairing,
+            Action::Check,
+        ] {
             let request = Request { id: 5, action };
             assert_eq!(Request::parse(&request.text()), Some(request));
         }

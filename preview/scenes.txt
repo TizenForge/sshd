@@ -26,4 +26,9 @@ long        | on 1; login -p 2222 owner@192.168.100.100; NAMES |
 no-network  | on 1; NAMES |
 first-off-net | on 1 |
 problem     | on 1; login; NAMES; error Cannot listen on port 2222: Address in use (os error 98) |
-silent      | on 1; login; NAMES; silent | wait
+starting    | on 1; login; NAMES; silent | wait
+starting-pair | on 1; login; NAMES; silent | ok wait
+down        | on 1; login; NAMES; silent | wait wait wait wait
+problem-first | on 1; login; error Cannot listen on port 2222: Address in use (os error 98) |
+problem-code | on 1; login; pairing code 482917; error Cannot listen on port 2222: Address in use (os error 98) | ok
+problem-many | on 1; login; NAMES; MANY; error Cannot listen on port 2222: Address in use (os error 98) |

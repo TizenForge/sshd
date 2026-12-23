@@ -1,6 +1,6 @@
 //! The state of the window: the focus, the list of the devices, the menu of a device and the code.
 use crate::link::Link;
-use crate::{AppWindow, Device, controls, day};
+use crate::{AppWindow, Device, Service, controls, day};
 use slint::{Model, ModelRc, SharedString, VecModel};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -72,6 +72,7 @@ pub struct Screen {
     /// The fingerprint of the row that had the focus last. Right goes back to it.
     recent: String,
     top: usize,
+    paused: bool,
     rows: Rc<VecModel<Device>>,
 }
 
@@ -88,6 +89,7 @@ impl Screen {
             selected: String::new(),
             recent: String::new(),
             top: 0,
+            paused: false,
             rows: Rc::default(),
         };
         screen.ui.set_rows(ModelRc::from(screen.rows.clone()));
@@ -106,6 +108,9 @@ impl Screen {
             let action = Action::Pair(*session);
             self.link.send(action, now);
         }
+        if !self.paused && !matches!(self.view, View::Code { .. }) {
+            self.link.check(now);
+        }
         if self.link.step(now) {
             if !self.link.busy() {
                 self.on = None;
@@ -118,13 +123,19 @@ impl Screen {
                 self.send(Action::StopPairing);
                 controls::play(UiSound::Select);
             }
+            if !self.running() {
+                self.link.forget_pairing();
+                self.view = View::Main;
+                self.switch = false;
+            }
             self.arrange();
             self.show();
         }
     }
 
-    pub fn answered(&self) -> bool {
-        self.link.answered()
+    /// If the service answers.
+    pub fn running(&self) -> bool {
+        self.link.service() == Service::Up
     }
 
     fn send(&mut self, action: Action) {
@@ -179,6 +190,10 @@ impl Screen {
             return;
         }
         let before = (self.view.clone(), self.switch, self.index);
+        if !self.running() && key != Key::Back {
+            controls::play(UiSound::Blocked);
+            return;
+        }
         if key == Key::Ok {
             self.press();
             controls::play(UiSound::Select);
@@ -264,10 +279,15 @@ impl Screen {
 
     /// Another app covers the window, so nobody can read the code.
     pub fn pause(&mut self) {
+        self.paused = true;
         if matches!(self.view, View::Code { .. }) {
             self.close_code();
             self.show();
         }
+    }
+
+    pub fn resume(&mut self) {
+        self.paused = false;
     }
 
     fn show(&mut self) {
@@ -275,7 +295,7 @@ impl Screen {
         ui.set_on(self.on());
         ui.set_login(self.link.status.login.as_str().into());
         ui.set_problem(self.link.problem().into());
-        ui.set_answered(self.link.answered());
+        ui.set_service(self.link.service());
         ui.set_switch_focused(self.switch);
         let now = day::now();
         let rows: Vec<Device> = self

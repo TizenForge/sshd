@@ -2,6 +2,8 @@ import { Theme, Label, Line, Layer, Scrim, Button, SwitchButton, MenuRow, KeyHin
 import { Device, DeviceRow, PairButton } from "parts.slint";
 export { Device }
 
+export enum Service { up, starting, down }
+
 // The command for the device of the user.
 component Command inherits HorizontalLayout {
     in property <string> login;
@@ -38,7 +40,7 @@ export component AppWindow inherits Window {
     in property <bool> on;
     in property <string> login;
     in property <string> problem;
-    in property <bool> answered: true;
+    in property <Service> service;
     in property <bool> switch-focused;
     in property <[Device]> rows;
     // 0 is the button that pairs a device, and the rows come after it.
@@ -82,7 +84,7 @@ export component AppWindow inherits Window {
             font-weight: 600;
         }
         Layer {
-            shown: root.on;
+            shown: root.on && root.service == Service.up;
             Layer {
                 shown: root.rows.length == 0;
                 Line {
@@ -97,7 +99,7 @@ export component AppWindow inherits Window {
                     width: 100%;
                     baseline: 504px;
                     horizontal-alignment: center;
-                    text: root.login != "" ? "Press OK to show the code and the command." : root.answered ? "The TV has no network." : "";
+                    text: root.login != "" ? "Press OK to show the code and the command." : "The TV has no network.";
                     font-size: Theme.body;
                     color: Theme.soft;
                 }
@@ -113,7 +115,7 @@ export component AppWindow inherits Window {
                 Line {
                     x: Theme.margin;
                     baseline: 600px;
-                    text: root.login != "" ? "Already paired? Connect with" : root.answered ? "The TV has no network." : "";
+                    text: root.login != "" ? "Already paired? Connect with" : "The TV has no network.";
                     font-size: Theme.body;
                     color: root.login != "" ? Theme.dim : Theme.soft;
                 }
@@ -163,7 +165,31 @@ export component AppWindow inherits Window {
             }
         }
         Layer {
-            shown: !root.on;
+            shown: root.service != Service.up;
+            Line {
+                width: 100%;
+                baseline: 470px;
+                horizontal-alignment: center;
+                text: root.service == Service.down ? "SSH does not start" : "Starting SSH";
+                font-size: Theme.title;
+                font-weight: 600;
+            }
+            Line {
+                width: 100%;
+                baseline: 524px;
+                horizontal-alignment: center;
+                text: root.service == Service.down ? "The app tries again every 5 seconds." : "This can take a few seconds.";
+                font-size: Theme.body;
+                color: Theme.soft;
+            }
+            if root.service != Service.up: Spinner {
+                y: 580px;
+                width: 56px;
+                height: 56px;
+            }
+        }
+        Layer {
+            shown: !root.on && root.service == Service.up;
             Line {
                 width: 100%;
                 baseline: 470px;
@@ -185,6 +211,18 @@ export component AppWindow inherits Window {
                 text: "Turn on";
             }
         }
+    }
+
+    // All views show a problem at the same place, below the longest list.
+    Line {
+        x: Theme.margin;
+        width: root.width - 2 * Theme.margin;
+        horizontal-alignment: center;
+        baseline: 936px;
+        text: root.problem;
+        font-size: Theme.note;
+        color: Theme.accent;
+        overflow: elide;
     }
 
     Layer {
@@ -254,7 +292,7 @@ export component AppWindow inherits Window {
             horizontal-alignment: center;
             text: root.code-step == 1 ? "Now type a name for the device there."
                 : root.code-step == 2 ? "No device was paired."
-                : root.login == "" && root.answered ? "The TV has no network." : "";
+                : root.login == "" ? "The TV has no network." : "";
             font-size: Theme.body;
             color: Theme.soft;
         }
@@ -268,7 +306,7 @@ export component AppWindow inherits Window {
             text: "Show a new code";
         }
         HorizontalLayout {
-            y: 956px;
+            y: 976px;
             height: 34px;
             width: 100%;
             alignment: center;
@@ -277,17 +315,6 @@ export component AppWindow inherits Window {
                 text: "Cancel";
             }
         }
-    }
-
-    Line {
-        x: Theme.margin;
-        width: root.code-open || !root.on ? root.width - 2 * Theme.margin : 880px;
-        horizontal-alignment: root.code-open || !root.on ? center : left;
-        baseline: 880px;
-        text: root.problem;
-        font-size: Theme.note;
-        color: Theme.accent;
-        overflow: elide;
     }
 
     keys := FocusScope {

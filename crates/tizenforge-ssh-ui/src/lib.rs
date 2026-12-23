@@ -71,10 +71,10 @@ fn main(app: &Application) -> Result<(), Box<dyn Error>> {
         }
     });
     SCREEN.set(Some(Screen::new(ui.clone_strong(), directories.data)));
-    tizenforge_slint::on_app_event(|event| {
-        if matches!(event, Event::Pause) {
-            with(Screen::pause);
-        }
+    tizenforge_slint::on_app_event(|event| match event {
+        Event::Pause => with(Screen::pause),
+        Event::Resume => with(Screen::resume),
+        _ => {}
     });
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, screen::STEP, || with(Screen::tick));
@@ -82,7 +82,7 @@ fn main(app: &Application) -> Result<(), Box<dyn Error>> {
     let service = app.clone();
     starter.start(TimerMode::Repeated, START, move || {
         with(|screen| {
-            if !screen.answered() {
+            if !screen.running() {
                 start_service(&service);
             }
         });

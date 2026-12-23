@@ -15,12 +15,12 @@ Each package has a service app, `<package>.service`, and an owner app with the s
 | File | Writer | Content |
 | --- | --- | --- |
 | `authorized_keys` | service, `tizenforge setup`, user | the keys, with the name of the device as the comment |
-| `ssh.request` | app | one request with a number: `on`, `off`, `disconnect`, `remove`, `pair` or `stop-pairing` |
+| `ssh.request` | app | one request with a number: `on`, `off`, `disconnect`, `remove`, `pair`, `stop-pairing` or `check` |
 | `ssh.status` | service | the number of the last request, the switch, the address, the devices and the code |
 | `ssh.conf` | service | `on` or `off`; without this file, SSH is on |
 | `ssh.last` | service | the time of the last connection of each key, exact to one hour |
 
-The service looks for a new request each 250 ms and writes the status only after a change. It ignores a request from before its start. The app writes its request again after 5 s without an answer, and then shows that the service does not answer.
+The service looks for a new request each 250 ms and writes the status only after a change. It ignores a request from before its start. The app writes its request again when a new service reports its start, and after each 5 s without an answer. While the app is in front and no code is on the screen, it sends `check` 5 s after the last answer. After 2 s without an answer, the app shows `Starting SSH` in the place of the devices. After 20 s, it shows `SSH does not start`. The app starts the service again each 5 s until it answers.
 
 ## The code for a new device
 
@@ -53,7 +53,7 @@ A probe app measured the `owner` context on the S90C with Tizen 7.0 on 2026-12-2
 
 Thus the shells are native, as with root.
 
-The TV installer turns off autostart, and only root can turn it on. The screen therefore starts the service with the privilege `appmanager.launch`, and starts it again when it does not answer for 5 s. Startup of TizenForge System also starts it, because the manifest has the `on-boot` key.
+The TV installer turns off autostart, and only root can turn it on. The screen therefore starts the service with the privilege `appmanager.launch`, and starts it again each 5 s while it does not answer. Startup of TizenForge System also starts it, because the manifest has the `on-boot` key.
 
 The home folder of the sessions is `home` in the data folder of the package, because an app cannot write into `/home/owner`.
 
