@@ -5158,8 +5158,8 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tizenforge-app"
-version = "0.1.0"
-source = "git+https://github.com/TizenForge/platform.git#d24bcc377caf2c9c9d88c6f29121e7c14ea8273a"
+version = "0.2.0"
+source = "git+https://github.com/TizenForge/platform.git#62f76dc5f7feb0e2c9a62d76595abb1e43eee060"
 dependencies = [
  "libc",
  "log",
@@ -5168,8 +5168,8 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-slint"
-version = "0.1.0"
-source = "git+https://github.com/TizenForge/platform.git#d24bcc377caf2c9c9d88c6f29121e7c14ea8273a"
+version = "0.2.0"
+source = "git+https://github.com/TizenForge/platform.git#62f76dc5f7feb0e2c9a62d76595abb1e43eee060"
 dependencies = [
  "fontique",
  "i-slint-core",
@@ -5218,8 +5218,8 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-sys"
-version = "0.1.0"
-source = "git+https://github.com/TizenForge/platform.git#d24bcc377caf2c9c9d88c6f29121e7c14ea8273a"
+version = "0.2.0"
+source = "git+https://github.com/TizenForge/platform.git#62f76dc5f7feb0e2c9a62d76595abb1e43eee060"
 dependencies = [
  "libc",
  "libloading",
@@ -5227,8 +5227,8 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-system"
-version = "0.1.0"
-source = "git+https://github.com/TizenForge/platform.git#d24bcc377caf2c9c9d88c6f29121e7c14ea8273a"
+version = "0.2.0"
+source = "git+https://github.com/TizenForge/platform.git#62f76dc5f7feb0e2c9a62d76595abb1e43eee060"
 dependencies = [
  "libc",
  "log",
@@ -5239,13 +5239,13 @@ dependencies = [
 
 [[package]]
 name = "tizenforge-ui"
-version = "0.1.0"
-source = "git+https://github.com/TizenForge/platform.git#d24bcc377caf2c9c9d88c6f29121e7c14ea8273a"
+version = "0.2.0"
+source = "git+https://github.com/TizenForge/platform.git#62f76dc5f7feb0e2c9a62d76595abb1e43eee060"
 
 [[package]]
 name = "tizenforge-window"
-version = "0.1.0"
-source = "git+https://github.com/TizenForge/platform.git#d24bcc377caf2c9c9d88c6f29121e7c14ea8273a"
+version = "0.2.0"
+source = "git+https://github.com/TizenForge/platform.git#62f76dc5f7feb0e2c9a62d76595abb1e43eee060"
 dependencies = [
  "glow",
  "khronos-egl",
