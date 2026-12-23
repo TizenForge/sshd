@@ -50,7 +50,8 @@ fn main(app: &Application) -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(server::ServerState::new(&data_dir, user, tools, unsigned));
 
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-    let mut control = control::Control::new(&data_dir, port, config, state, runtime.handle().clone());
+    let staging = if without_root { keys::STAGING_USER } else { keys::STAGING_ROOT };
+    let mut control = control::Control::new(&data_dir, port, config, state, runtime.handle().clone(), std::path::Path::new(staging));
     while !app.stopped() {
         control.step();
         for event in app.wait(STEP)? {

@@ -30,6 +30,7 @@ type Stamp = Option<(u64, i64, i64)>;
 
 pub struct Control {
     folder: PathBuf,
+    staging: PathBuf,
     port: u16,
     config: Arc<Config>,
     state: Arc<ServerState>,
@@ -50,7 +51,7 @@ pub struct Control {
 }
 
 impl Control {
-    pub fn new(folder: &Path, port: u16, config: Arc<Config>, state: Arc<ServerState>, runtime: Handle) -> Control {
+    pub fn new(folder: &Path, port: u16, config: Arc<Config>, state: Arc<ServerState>, runtime: Handle, staging: &Path) -> Control {
         let now = Instant::now();
         Control {
             on: files::read(&folder.join(CONFIG)).map_or(true, |text| text.trim() != "off"),
@@ -58,6 +59,7 @@ impl Control {
             request: files::stamp(&folder.join(request::FILE)),
             last: last(&files::read(&folder.join(LAST)).unwrap_or_default()),
             folder: folder.into(),
+            staging: staging.into(),
             port,
             config,
             state,
@@ -76,6 +78,7 @@ impl Control {
 
     pub fn step(&mut self) {
         let now = Instant::now();
+        self.import_staged();
         let stamp = files::stamp(&self.folder.join(request::FILE));
         if stamp != self.request {
             self.request = stamp;
@@ -96,6 +99,14 @@ impl Control {
         self.read_keys();
         self.record_logins();
         self.report();
+    }
+
+    fn import_staged(&mut self) {
+        match keys::import_staged(&self.folder, &self.staging) {
+            Ok(0) => {}
+            Ok(count) => log::info!("sshd: imported {count} staged bootstrap keys"),
+            Err(error) => log::warn!("sshd: cannot import staged bootstrap keys: {error}"),
+        }
     }
 
     fn obey(&mut self, action: Action, now: Instant) {
@@ -257,6 +268,7 @@ mod tests {
     use super::*;
     use crate::server::tests::{new_key, temp_dir};
     use crate::tools::ToolPackages;
+    use russh::keys::PublicKeyBase64;
     use std::net::TcpStream;
     use tizenforge_ssh_core::status::State;
 
@@ -270,7 +282,7 @@ mod tests {
 
     fn control(folder: &Path, port: u16, runtime: &Handle) -> Control {
         let state = ServerState::new(folder, server::current_user(), ToolPackages::new(folder, "test"), None);
-        Control::new(folder, port, Arc::new(server::config(new_key())), Arc::new(state), runtime.clone())
+        Control::new(folder, port, Arc::new(server::config(new_key())), Arc::new(state), runtime.clone(), &folder.join("bootstrap.pub"))
     }
 
     impl Fixture {
@@ -325,6 +337,18 @@ mod tests {
         assert_eq!(fixture.ask(Action::Pair(1)).pairing.unwrap(), first);
         assert_eq!(fixture.ask(Action::Pair(2)).pairing.unwrap().session, 2);
         assert_eq!(fixture.ask(Action::StopPairing).pairing, None);
+    }
+
+    #[test]
+    fn a_staged_key_is_imported_while_the_service_runs() {
+        let mut fixture = Fixture::new("control-staged");
+        let key = new_key();
+        let text = format!("{} {}\n", key.public_key().algorithm(), key.public_key().public_key_base64());
+        std::fs::write(fixture.folder.join("bootstrap.pub"), text).unwrap();
+        let status = fixture.status();
+        assert_eq!(status.keys.len(), 1);
+        assert!(keys::allows(&fixture.folder, key.public_key()));
+        assert!(!fixture.folder.join("bootstrap.pub").exists());
     }
 
     #[test]

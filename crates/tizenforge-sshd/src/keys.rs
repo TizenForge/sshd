@@ -6,6 +6,10 @@ use std::path::Path;
 use tizenforge_ssh_core::files;
 
 pub const FILE: &str = "authorized_keys";
+/// The public key that bootstrap pushes for SSH (Root).
+pub const STAGING_ROOT: &str = "/home/owner/share/tmp/sdk_tools/tizenforge-bootstrap.pub";
+/// The public key that bootstrap pushes for SSH (User).
+pub const STAGING_USER: &str = "/home/owner/share/tmp/sdk_tools/tizenforge-bootstrap-user.pub";
 const NAME_LIMIT: usize = 32;
 
 pub struct Entry {
@@ -86,6 +90,42 @@ pub fn add(folder: &Path, key: &PublicKey, name: &str) -> io::Result<()> {
     files::replace(folder, FILE, &text, true)
 }
 
+/// Adds the keys of the bootstrap staging file and deletes that file.
+pub fn import_staged(folder: &Path, staging: &Path) -> io::Result<usize> {
+    let staged = match files::read(staging) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
+    let mut text = read(folder)?;
+    let mut entries = list(folder)?;
+    let mut added = 0;
+    for line in staged.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')) {
+        let Some(entry) = parse(line) else {
+            continue;
+        };
+        if entries.iter().any(|known| known.key.key_data() == entry.key.key_data()) {
+            continue;
+        }
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(line);
+        text.push('\n');
+        entries.push(entry);
+        added += 1;
+    }
+    if added > 0 {
+        files::replace(folder, FILE, &text, true)?;
+    }
+    match std::fs::remove_file(staging) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    Ok(added)
+}
+
 /// Deletes each line with the key. All other lines stay as they are.
 pub fn remove(folder: &Path, unwanted: &str) -> io::Result<()> {
     let is_unwanted =
@@ -116,6 +156,30 @@ mod tests {
         assert_eq!(entry.name, "me@my laptop");
         assert!(parse(&encoded).unwrap().name.starts_with("Key "));
         assert!(parse("# comment").is_none() && parse("").is_none());
+    }
+
+    #[test]
+    fn staged_keys_are_added_once_and_the_file_goes() {
+        let dir = temp_dir("keys-staged");
+        let staging = dir.join("bootstrap.pub");
+        let (first, second) = (new_key(), new_key());
+        let text = format!(
+            "# bootstrap\n{} {}\n{} {}\n",
+            first.public_key().algorithm(),
+            first.public_key().public_key_base64(),
+            second.public_key().algorithm(),
+            second.public_key().public_key_base64()
+        );
+        fs::write(&staging, &text).unwrap();
+        assert_eq!(import_staged(&dir, &staging).unwrap(), 2);
+        assert!(!staging.exists());
+        assert!(allows(&dir, first.public_key()) && allows(&dir, second.public_key()));
+        let expected = format!("{}\n", text.lines().filter(|line| !line.starts_with('#')).collect::<Vec<_>>().join("\n"));
+        assert_eq!(fs::read_to_string(dir.join(FILE)).unwrap(), expected);
+        fs::write(&staging, &text).unwrap();
+        assert_eq!(import_staged(&dir, &staging).unwrap(), 0);
+        assert!(!staging.exists());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
