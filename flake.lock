@@ -5,11 +5,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1798060496,
-        "narHash": "sha256-7PLws8iiEZu1Dtvg6QjdsPqXse2kfEolEvn0EwHbMAM=",
+        "lastModified": 1798061808,
+        "narHash": "sha256-7gYJv9zL0xyklvcs8l6wIlexmc8tbzYj3/vr/nFD00g=",
         "ref": "refs/heads/main",
-        "rev": "58ed95d933c27eb15dae9f8437a6ce5c91571585",
-        "revCount": 8,
+        "rev": "6b6b430391717a1a013de501671d2052bea14c75",
+        "revCount": 9,
         "type": "git",
         "url": "https://github.com/TizenForge/loader.git"
       },
@@ -58,11 +58,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1798060018,
-        "narHash": "sha256-wgXRwGo9+BlGCTZkB8A8INwYwqoGlb4IchSonDH9zKo=",
+        "lastModified": 1798061924,
+        "narHash": "sha256-uUqalq7qArLDOjXe2yrXAfavYLI1gEypm4YwjjzYuHg=",
         "ref": "refs/heads/main",
-        "rev": "62f76dc5f7feb0e2c9a62d76595abb1e43eee060",
-        "revCount": 16,
+        "rev": "a3882ea4cba3cd88fa79cf022074613c6fac255a",
+        "revCount": 18,
         "type": "git",
         "url": "https://github.com/TizenForge/platform.git"
       },
