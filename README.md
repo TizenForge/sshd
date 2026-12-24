@@ -62,7 +62,7 @@ A session of `SSH (User)` has these limits:
 
 ### Update from version 0.1.0
 
-Version 0.1.0 is the package `io.github.tizenforge.sshd`, with root on port 22. It is not updated, and it uses the same port as `SSH (Root)`. Remove it with `tizenforge uninstall io.github.tizenforge.sshd`, install one of the new packages, and pair your devices again. Also install `python3` and `strace` again.
+Version 0.1.0 is the package `io.github.tizenforge.sshd`, with root on port 22. It is not updated, and it uses the same port as `SSH (Root)`. Run `tizenforge setup` with tizenforge 0.2.2 or later. Setup removes the old package and installs `SSH (Root)`, `python3` and `strace`. Pair your other devices again.
 
 ## Remove SSH
 
