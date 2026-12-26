@@ -57,7 +57,7 @@ The TV installer turns off autostart, and only root can turn it on. The screen t
 
 The home folder of the sessions is `home` in the data folder of the package, because an app cannot write into `/home/owner`.
 
-The process of an owner app is the app launcher of the TV, which cannot start another library. Thus `unsigned` uses a `tfdotnet` host that the owner context can start. It tries `/run/tizenforge-root-view/tfdotnet` of the root supervisor first, then `bin/tfdotnet` of the package, directly and through `/lib/ld-linux.so.3` or `/lib/ld-linux-armhf.so.3`, and `/usr/share/dotnet.tizen/netcoreapp/corerun` last. A `tfdotnet` host must print its usage and exit with 2 without arguments to pass the probe, so a host that UEP refuses is skipped.
+The process of an owner app is the app launcher of the TV, which cannot start another library. Thus `unsigned` uses a `tfdotnet` host that the owner context can start. It tries `/run/tizenforge-root-view/tfdotnet` of the root supervisor first, then `bin/tfdotnet` of the package, directly and through `/lib/ld-linux.so.3` or `/lib/ld-linux-armhf.so.3`, and `/usr/share/dotnet.tizen/netcoreapp/corerun` last. The package file can lose its executable bit at install, so the probe also accepts it through the dynamic loader when the file is readable. A `tfdotnet` host must print its usage and exit with 2 without arguments to pass the probe, so a host that UEP refuses is skipped.
 
 ## Privileges
 

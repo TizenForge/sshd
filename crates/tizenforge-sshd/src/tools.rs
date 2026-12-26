@@ -126,6 +126,7 @@ fn select_unsigned_host(root: &Path) -> Option<HostCommand> {
             return Some(HostCommand { executable: candidate, prefix: Vec::new() });
         }
         if let Some(loader) = &dynamic_loader
+            && candidate.is_file()
             && starts_with_arguments(loader, &[&candidate])
         {
             return Some(HostCommand { executable: loader.clone(), prefix: vec![candidate] });
@@ -341,6 +342,11 @@ mod tests {
         assert!(starts_with_arguments(&check, &[Path::new("/x")]));
         assert!(!starts_with_arguments(&check, &[Path::new("/y")]));
         assert!(!starts_with_arguments(&missing, &[]));
+        let target = script("target", "exit 2");
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+        let loader = script("loader", "[ -f \"$1\" ] && exit 2; exit 0");
+        assert!(!starts_without_arguments(&target));
+        assert!(starts_with_arguments(&loader, &[&target]));
         fs::remove_dir_all(&root).unwrap();
     }
 }
