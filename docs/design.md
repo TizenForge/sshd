@@ -57,7 +57,7 @@ The TV installer turns off autostart, and only root can turn it on. The screen t
 
 The home folder of the sessions is `home` in the data folder of the package, because an app cannot write into `/home/owner`.
 
-The process of an owner app is the app launcher of the TV, which cannot start another library. Thus `unsigned` uses `/usr/share/dotnet.tizen/netcoreapp/corerun`.
+The process of an owner app is the app launcher of the TV, which cannot start another library. Thus `unsigned` uses a `tfdotnet` host that the owner context can start. It tries `/run/tizenforge-root-view/tfdotnet` of the root supervisor first, then `bin/tfdotnet` of the package, directly and through `/lib/ld-linux.so.3` or `/lib/ld-linux-armhf.so.3`, and `/usr/share/dotnet.tizen/netcoreapp/corerun` last. A `tfdotnet` host must print its usage and exit with 2 without arguments to pass the probe, so a host that UEP refuses is skipped.
 
 ## Privileges
 
@@ -80,7 +80,7 @@ They stay in the list, because they do not stop the installation and another fir
 
 The child process gets a copy of the environment, because `corerun` puts constant strings into it, and bash 3.2 writes into each environment string. It also gets the variable `TIZENFORGE_UNSIGNED`, so that `unsigned` in the loader runs the command directly.
 
-The loader sends fd 2 to its log file `host.log` in `data/unsigned`, and `corerun` of the TV writes debug messages to a terminal on fd 1. Thus the function gives `corerun` `/dev/null` for both, and gives the stdout and the stderr of the shell as fd 8 and fd 9. `libunsigned.so` puts them back as fd 1 and fd 2 before it starts the command.
+The loader sends fd 2 to its log file `host.log` in `data/unsigned`, and `corerun` of the TV writes debug messages to a terminal on fd 1. Thus the function gives the host `/dev/null` for both, and gives the stdout and the stderr of the shell as fd 8 and fd 9. `libunsigned.so` puts them back as fd 1 and fd 2 before it starts the command.
 
 With load-all, the exec functions of the loader also search `PATH` and start the interpreter of a script, because the kernel would start both natively. That lets a signed program such as `nohup` or `/usr/bin/env` start an unsigned program in the tree.
 

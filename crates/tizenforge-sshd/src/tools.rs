@@ -3,6 +3,7 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 
 /// The commands of a package. An app without root can read only `shared` of another package.
 const BIN: &str = "shared/res/app/bin";
@@ -54,28 +55,56 @@ impl ToolPackages {
 
 /// The .NET host for a service without root. Its own process is the app launcher of the TV, which accepts no other library.
 const CORERUN: &str = "/usr/share/dotnet.tizen/netcoreapp/corerun";
+/// The package host in the read-only view of the root supervisor.
+const VIEW_HOST: &str = "/run/tizenforge-root-view/tfdotnet";
+/// The package host in the app package.
+const PACKAGE_HOST: &str = "bin/tfdotnet";
+const DYNAMIC_LOADERS: [&str; 2] = ["/lib/ld-linux.so.3", "/lib/ld-linux-armhf.so.3"];
 
-/// The shell command that starts a program in a new process of the loader of the package at `root`: the .NET host
-/// that runs this process, or `CORERUN` without root, with `TizenForge.Loader.dll` and the app library `libunsigned.so`.
+/// The executable and the files that run before the loader arguments.
+struct HostCommand {
+    executable: PathBuf,
+    prefix: Vec<PathBuf>,
+}
+
+/// The shell command that starts a program in a new process of the loader of the package at `root`.
+///
+/// A root service uses the .NET host of its own process. Without root, the package host in the read-only view or in the
+/// package starts the loader when the kernel accepts it; `CORERUN` is the fallback. The command uses
+/// `TizenForge.Loader.dll` and the app library `libunsigned.so`.
 pub fn unsigned_launcher(root: &Path, data_dir: &Path, without_root: bool) -> Option<String> {
-    let host = match std::env::current_exe() {
-        _ if without_root => PathBuf::from(CORERUN),
-        Ok(host) => host,
-        Err(error) => {
-            warn!("sshd: the .NET host is unknown: {error}; unsigned is not available");
-            return None;
-        }
-    };
     let loader = root.join("bin/TizenForge.Loader.dll");
     let library = root.join("res/app/libunsigned.so");
-    for file in [&host, &loader, &library] {
+    for file in [&loader, &library] {
         if !file.is_file() {
             warn!("sshd: {} is missing; unsigned is not available", file.display());
             return None;
         }
     }
-    let words = [
-        quote(&host),
+    let host = if without_root {
+        match select_unsigned_host(root) {
+            Some(host) => host,
+            None => {
+                warn!("sshd: no .NET host for unsigned; unsigned is not available");
+                return None;
+            }
+        }
+    } else {
+        match std::env::current_exe() {
+            Ok(host) => HostCommand { executable: host, prefix: Vec::new() },
+            Err(error) => {
+                warn!("sshd: the .NET host is unknown: {error}; unsigned is not available");
+                return None;
+            }
+        }
+    };
+    if !host.executable.is_file() {
+        warn!("sshd: {} is missing; unsigned is not available", host.executable.display());
+        return None;
+    }
+    let mut words = vec![quote(&host.executable)];
+    words.extend(host.prefix.iter().map(|path| quote(path)));
+    words.extend([
         quote(&loader),
         "--library".into(),
         quote(&library),
@@ -84,8 +113,46 @@ pub fn unsigned_launcher(root: &Path, data_dir: &Path, without_root: bool) -> Op
         "--data-dir".into(),
         quote(data_dir),
         "--".into(),
-    ];
+    ]);
     Some(words.join(" "))
+}
+
+/// Finds a host that the owner context can start. The view host and the package host must pass the no-argument probe.
+/// A host that the kernel refuses directly gets one more probe through the dynamic loader.
+fn select_unsigned_host(root: &Path) -> Option<HostCommand> {
+    let dynamic_loader = DYNAMIC_LOADERS.iter().map(PathBuf::from).find(|path| is_executable(path));
+    for candidate in [PathBuf::from(VIEW_HOST), root.join(PACKAGE_HOST)] {
+        if starts_without_arguments(&candidate) {
+            return Some(HostCommand { executable: candidate, prefix: Vec::new() });
+        }
+        if let Some(loader) = &dynamic_loader
+            && starts_with_arguments(loader, &[&candidate])
+        {
+            return Some(HostCommand { executable: loader.clone(), prefix: vec![candidate] });
+        }
+    }
+    let corerun = PathBuf::from(CORERUN);
+    corerun.is_file().then_some(HostCommand { executable: corerun, prefix: Vec::new() })
+}
+
+/// Tells whether the kernel accepts `host`. The host prints its usage and exits with 2 when it starts without arguments.
+fn starts_without_arguments(host: &Path) -> bool {
+    starts_with_arguments(host, &[])
+}
+
+fn starts_with_arguments(executable: &Path, arguments: &[&Path]) -> bool {
+    is_executable(executable)
+        && std::process::Command::new(executable)
+            .args(arguments)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.code() == Some(2))
+}
+
+fn is_executable(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
 }
 
 /// The part of `unsigned` that finds a bash or sh script: `bash [option...] script`, a file with a `#!` line for bash or
@@ -251,5 +318,29 @@ mod tests {
     #[test]
     fn a_quoted_path_keeps_its_single_quotes() {
         assert_eq!(quote(Path::new("/a'b")), "'/a'\\''b'");
+    }
+
+    #[test]
+    fn the_host_probe_accepts_only_the_usage_exit_code() {
+        let root = std::env::temp_dir().join(format!("sshd-test-probe-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let script = |name: &str, body: &str| {
+            let path = root.join(name);
+            fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        assert!(starts_without_arguments(&script("usage", "exit 2")));
+        assert!(!starts_without_arguments(&script("ok", "exit 0")));
+        let missing = script("plain", "exit 2");
+        fs::set_permissions(&missing, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(!starts_without_arguments(&missing));
+        assert!(!starts_without_arguments(&root.join("absent")));
+        let check = script("check", "[ \"$1\" = \"/x\" ] && exit 2; exit 0");
+        assert!(starts_with_arguments(&check, &[Path::new("/x")]));
+        assert!(!starts_with_arguments(&check, &[Path::new("/y")]));
+        assert!(!starts_with_arguments(&missing, &[]));
+        fs::remove_dir_all(&root).unwrap();
     }
 }
